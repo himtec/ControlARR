@@ -1,0 +1,21 @@
+{
+  "name": "@controlarr/mock",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fake Sonarr, Radarr, qBittorrent and Gluetun APIs with fictional data, for development and tests.",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "fastify": "^5.2.0"
+  },
+  "devDependencies": {
+    "@controlarr/shared": "workspace:*",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}
