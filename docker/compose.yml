@@ -1,0 +1,61 @@
+# ControlARR with Docker Compose.
+#
+#   docker compose up -d            the ControlARR server (web app on port 8455)
+#   docker compose up -d helper     only the helper, on another machine that runs your containers
+#
+# Settings go in a file named .env next to this file; controlarr.env.example in the
+# same release (docker/.env.example in the source) lists them all.
+# Nothing has to be set to get started. Then choose the login password:
+#
+#   docker compose exec controlarr controlarr set-password
+
+services:
+  controlarr:
+    image: ${CONTROLARR_IMAGE:-ghcr.io/himtec/controlarr}:${CONTROLARR_VERSION:-latest}
+    container_name: controlarr
+    restart: unless-stopped
+    ports:
+      - "${CONTROLARR_PORT:-8455}:8455"
+    environment:
+      TZ: ${TZ:-UTC}
+      CONTROLARR_ALLOWED_NETWORKS: ${CONTROLARR_ALLOWED_NETWORKS:-}
+      CONTROLARR_ALLOWED_HOSTS: ${CONTROLARR_ALLOWED_HOSTS:-}
+      CONTROLARR_AUTH: ${CONTROLARR_AUTH:-}
+      CONTROLARR_INITIAL_PASSWORD: ${CONTROLARR_INITIAL_PASSWORD:-}
+    volumes:
+      # Settings, the encryption key and the event history. Back this folder up.
+      - ./data:/data
+      # Container control (optional): lets ControlARR show container health, restart
+      # containers and re-attach qBittorrent to Gluetun on THIS machine. Remove the "#" from
+      # the next line, run "docker compose up -d", then switch it on in Settings.
+      # Read "Container control" in the README first: access to this socket is root access.
+      #- /var/run/docker.sock:/var/run/docker.sock
+      # For "re-attach qBittorrent" the helper must be able to read the Compose file of your
+      # media apps, at the same path as on the host. Change both sides to that folder.
+      #- /opt/media:/opt/media:ro
+
+  # Helper mode: for containers on a different machine from the ControlARR server. Start it
+  # there with "docker compose up -d helper", read the pairing code with
+  # "docker compose logs helper", and enter it in ControlARR under Settings, Container control.
+  helper:
+    profiles: ["helper"]
+    image: ${CONTROLARR_IMAGE:-ghcr.io/himtec/controlarr}:${CONTROLARR_VERSION:-latest}
+    container_name: controlarr-helper
+    restart: unless-stopped
+    command: ["helper"]
+    ports:
+      - "${CONTROLARR_HELPER_PORT:-8456}:8456"
+    environment:
+      TZ: ${TZ:-UTC}
+      CONTROLARR_HELPER_ALLOWED_IPS: ${CONTROLARR_HELPER_ALLOWED_IPS:-}
+      CONTROLARR_HELPER_PROTECTED: ${CONTROLARR_HELPER_PROTECTED:-}
+    volumes:
+      - ./helper-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+      # The folder with the Compose file of your media apps, same path on both sides.
+      #- /opt/media:/opt/media:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8456/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

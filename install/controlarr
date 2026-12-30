@@ -1,0 +1,715 @@
+#!/usr/bin/env bash
+# The `controlarr` command of an install without Docker (systemd).
+#
+#   controlarr status | logs | restart
+#   controlarr update [--version X.Y.Z | --tarball FILE] [--force]
+#   controlarr backup
+#   controlarr uninstall [--purge] [--yes]
+#   controlarr set-password | auth on|off | helper pair-code | helper unpair | version
+#
+# Layout it manages:
+#   /opt/controlarr/releases/<version>   the program (one folder per installed version)
+#   /opt/controlarr/current              link to the version in use
+#   /opt/controlarr/node                 Node.js, when the system has none that is new enough
+#   /etc/controlarr/*.env                settings
+#   /var/lib/controlarr                  data of the server (owned by the "controlarr" user, mode 700)
+#   /var/lib/controlarr-helper           pairing state of the helper (root, mode 700)
+#   /var/backups/controlarr              settings and data saved before each update
+set -euo pipefail
+
+PREFIX=/opt/controlarr
+ETC=/etc/controlarr
+DATA=/var/lib/controlarr
+HELPER_DATA=/var/lib/controlarr-helper
+BACKUPS=/var/backups/controlarr
+SVC_USER=controlarr
+UNIT_DIR=/etc/systemd/system
+BIN_LINK=/usr/local/bin/controlarr
+RELEASE_URL=${CONTROLARR_RELEASE_URL:-https://github.com/himtec/ControlARR/releases}
+NODE_MAJOR=22
+KEEP_RELEASES=3
+KEEP_BACKUPS=5
+
+say() { printf '%s\n' "$*"; }
+step() { printf '==> %s\n' "$*"; }
+warn() { printf 'Warning: %s\n' "$*" >&2; }
+die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+need_root() { [[ $EUID -eq 0 ]] || die "This needs root. Run it with sudo."; }
+has() { command -v "$1" >/dev/null 2>&1; }
+
+server_installed() { [[ -f $ETC/controlarr.env ]]; }
+helper_installed() { [[ -f $ETC/helper.env ]]; }
+current_version() { cat "$PREFIX/current/VERSION" 2>/dev/null || echo none; }
+
+# ---------------------------------------------------------------- downloads
+
+fetch() { # fetch URL FILE
+  if has curl; then curl -fsSL --retry 3 -o "$2" "$1"
+  elif has wget; then wget -q -O "$2" "$1"
+  else die "Neither curl nor wget is installed. Install one of them and run this again."
+  fi
+}
+
+# Puts an unpacked release in DIR/controlarr. Source: a local tarball, a version, or the latest release.
+fetch_release() { # fetch_release DIR TARBALL VERSION
+  local dir=$1 tarball=$2 version=$3 base
+  if [[ -z $tarball ]]; then
+    if [[ -n $version ]]; then base="$RELEASE_URL/download/v${version#v}"; else base="$RELEASE_URL/latest/download"; fi
+    step "Downloading ControlARR ${version:-(latest release)}"
+    fetch "$base/controlarr.tar.gz" "$dir/controlarr.tar.gz"
+    fetch "$base/controlarr.tar.gz.sha256" "$dir/controlarr.tar.gz.sha256"
+    tarball=$dir/controlarr.tar.gz
+  else
+    [[ -f $tarball ]] || die "No such file: $tarball"
+  fi
+  if [[ -f $tarball.sha256 ]]; then
+    local want got
+    want=$(awk '{print $1; exit}' "$tarball.sha256")
+    got=$(sha256sum "$tarball" | awk '{print $1}')
+    [[ $want == "$got" ]] || die "The download does not match its checksum. Nothing was changed."
+  fi
+  tar -xzf "$tarball" -C "$dir"
+  [[ -f $dir/controlarr/controlarr.mjs && -f $dir/controlarr/VERSION ]] || die "That file is not a ControlARR release."
+}
+
+# ---------------------------------------------------------------- Node.js
+
+node_major() { "$1" -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0; }
+
+# Prints the path of a Node.js that is new enough, installing a private copy if needed.
+ensure_node() {
+  local own=$PREFIX/node/bin/node sys
+  if [[ -x $own && $(node_major "$own") -ge $NODE_MAJOR ]]; then echo "$own"; return; fi
+  sys=$(command -v node || true)
+  if [[ -n $sys && $(node_major "$sys") -ge $NODE_MAJOR ]]; then readlink -f "$sys"; return; fi
+
+  local arch
+  case $(uname -m) in
+    x86_64) arch=x64 ;;
+    aarch64) arch=arm64 ;;
+    armv7l) arch=armv7l ;;
+    *) die "No Node.js $NODE_MAJOR build is published for $(uname -m). Install Node.js $NODE_MAJOR or newer yourself and run this again." ;;
+  esac
+  step "Installing Node.js $NODE_MAJOR into $PREFIX/node (the system has none, or an older one)" >&2
+  local tmp sums file
+  tmp=$(mktemp -d)
+  sums=https://nodejs.org/dist/latest-v$NODE_MAJOR.x
+  fetch "$sums/SHASUMS256.txt" "$tmp/SHASUMS256.txt"
+  file=$(awk -v a="linux-$arch.tar.gz" '$2 ~ a"$" {print $2; exit}' "$tmp/SHASUMS256.txt")
+  [[ -n $file ]] || die "Could not find a Node.js $NODE_MAJOR download for linux-$arch."
+  fetch "$sums/$file" "$tmp/$file"
+  (cd "$tmp" && grep " $file\$" SHASUMS256.txt | sha256sum -c --quiet -) || die "The Node.js download does not match its checksum."
+  rm -rf "$PREFIX/node.new"
+  mkdir -p "$PREFIX/node.new"
+  tar -xzf "$tmp/$file" -C "$PREFIX/node.new" --strip-components=1
+  rm -rf "$PREFIX/node" "$tmp"
+  mv "$PREFIX/node.new" "$PREFIX/node"
+  echo "$own"
+}
+
+# ---------------------------------------------------------------- systemd units
+
+# Some containers (LXC without nesting) cannot give a service its own view of the file system.
+sandbox_works() {
+  has systemd-run || return 1
+  systemd-run --quiet --wait --collect -p ProtectSystem=strict -p PrivateTmp=yes -p PrivateDevices=yes -p ProtectHome=yes /bin/true >/dev/null 2>&1
+}
+
+write_units() { # write_units NODE
+  local node=$1 sandbox=""
+  if sandbox_works; then
+    sandbox="ProtectSystem=strict
+ReadWritePaths=$DATA
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes"
+  else
+    warn "this system cannot sandbox services (common in containers without nesting). ControlARR still runs as the limited user '$SVC_USER'."
+  fi
+  if server_installed; then
+    cat > "$UNIT_DIR/controlarr.service" <<EOF
+[Unit]
+Description=ControlARR
+Documentation=https://github.com/himtec/ControlARR
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=$SVC_USER
+Group=$SVC_USER
+Environment=NODE_ENV=production
+Environment=CONTROLARR_DATA=$DATA
+EnvironmentFile=$ETC/controlarr.env
+ExecStart=$node $PREFIX/current/controlarr.mjs serve
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+$sandbox
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  fi
+  if helper_installed; then
+    # The helper talks to Docker, which is the same as root on this machine, so it runs as root.
+    cat > "$UNIT_DIR/controlarr-helper.service" <<EOF
+[Unit]
+Description=ControlARR helper (container control)
+Documentation=https://github.com/himtec/ControlARR
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=NODE_ENV=production
+Environment=CONTROLARR_HELPER_STATE=$HELPER_DATA
+EnvironmentFile=$ETC/helper.env
+ExecStart=$node $PREFIX/current/controlarr.mjs helper
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  fi
+  systemctl daemon-reload
+}
+
+units() {
+  server_installed && echo controlarr.service
+  helper_installed && echo controlarr-helper.service
+  return 0
+}
+
+env_value() { # env_value FILE KEY DEFAULT
+  local v
+  v=$(sed -n "s/^$2=//p" "$1" 2>/dev/null | tail -n1)
+  echo "${v:-$3}"
+}
+
+# Waits until the running service answers with the expected version.
+healthy() { # healthy NODE VERSION
+  local node=$1 version=$2 url host
+  if server_installed; then
+    host=$(env_value "$ETC/controlarr.env" CONTROLARR_HOST 127.0.0.1)
+    [[ $host == 0.0.0.0 || $host == "::" ]] && host=127.0.0.1
+    url="http://$host:$(env_value "$ETC/controlarr.env" CONTROLARR_PORT 8455)/api/health"
+    wait_for "$node" "$url" "$version" || return 1
+  fi
+  if helper_installed; then
+    url="http://127.0.0.1:$(env_value "$ETC/helper.env" CONTROLARR_HELPER_PORT 8456)/health"
+    wait_for "$node" "$url" "$version" || return 1
+  fi
+}
+
+wait_for() { # wait_for NODE URL VERSION
+  "$1" -e '
+    const [url, want] = process.argv.slice(1);
+    const until = Date.now() + 60000;
+    (async () => {
+      for (;;) {
+        try {
+          const r = await fetch(url, { signal: AbortSignal.timeout(3000) });
+          if (r.ok && (await r.json()).version === want) process.exit(0);
+        } catch {}
+        if (Date.now() > until) process.exit(1);
+        await new Promise((done) => setTimeout(done, 1500));
+      }
+    })();' "$2" "$3"
+}
+
+# ---------------------------------------------------------------- backup
+
+# Saves settings and data. Prints the file name.
+make_backup() { # make_backup LABEL
+  local file paths=()
+  mkdir -p "$BACKUPS"
+  chmod 700 "$BACKUPS"
+  file="$BACKUPS/controlarr-$1-$(date +%Y%m%d-%H%M%S).tar.gz"
+  [[ -d $ETC ]] && paths+=("${ETC#/}")
+  [[ -d $DATA ]] && paths+=("${DATA#/}")
+  [[ -d $HELPER_DATA ]] && paths+=("${HELPER_DATA#/}")
+  (umask 077 && tar -czpf "$file" -C / "${paths[@]}")
+  # Keep the newest few.
+  ls -1t "$BACKUPS"/controlarr-*.tar.gz 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r rm -f
+  echo "$file"
+}
+
+restore_backup() { # restore_backup FILE
+  local d
+  for d in "$DATA" "$HELPER_DATA" "$ETC"; do
+    [[ -d $d ]] && find "$d" -mindepth 1 -delete
+  done
+  tar -xzpf "$1" -C /
+}
+
+# ---------------------------------------------------------------- install (called by install.sh)
+
+ask() { # ask VAR "Question" "default"
+  local reply=""
+  if [[ $YES == 1 ]]; then printf -v "$1" '%s' "$3"; return; fi
+  read -r -p "$2 [$3]: " reply || true
+  printf -v "$1" '%s' "${reply:-$3}"
+}
+
+# The network this machine is on, e.g. 192.168.1.0/24. Empty when it cannot be told.
+local_network() {
+  local dev
+  has ip || return 0
+  dev=$(ip -4 route show default 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "dev") {print $(i + 1); exit}}')
+  [[ -n $dev ]] || return 0
+  ip -4 route show dev "$dev" scope link 2>/dev/null | awk '$1 ~ /\// {print $1; exit}'
+}
+
+local_address() {
+  has ip || return 0
+  ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") {print $(i + 1); exit}}'
+}
+
+run_as_service_user() {
+  if has runuser; then runuser -u "$SVC_USER" -- "$@"; else su -s /bin/sh "$SVC_USER" -c "$(printf '%q ' "$@")"; fi
+}
+
+server_cli() { # runs the program with the server's settings, as the limited user
+  local node
+  node=$(cat "$PREFIX/node-path")
+  (
+    set -a
+    # shellcheck disable=SC1091
+    . "$ETC/controlarr.env"
+    set +a
+    export CONTROLARR_DATA=$DATA NODE_ENV=production
+    if [[ $EUID -eq 0 ]]; then run_as_service_user "$node" "$PREFIX/current/controlarr.mjs" "$@"
+    elif [[ $(id -un) == "$SVC_USER" ]]; then "$node" "$PREFIX/current/controlarr.mjs" "$@"
+    else die "Run this with sudo."
+    fi
+  )
+}
+
+helper_cli() {
+  need_root
+  local node
+  node=$(cat "$PREFIX/node-path")
+  (
+    set -a
+    # shellcheck disable=SC1091
+    . "$ETC/helper.env"
+    set +a
+    export CONTROLARR_HELPER_STATE=$HELPER_DATA NODE_ENV=production
+    "$node" "$PREFIX/current/controlarr.mjs" helper "$@"
+  )
+}
+
+cmd_install() {
+  need_root
+  local mode=server from="" port="" networks="" hosts="" password_file="" allow_ip="" protect=""
+  YES=0
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+      server | helper) mode=$1 ;;
+      --from) from=$2; shift ;;
+      --port) port=$2; shift ;;
+      --networks) networks=$2; shift ;;
+      --hosts) hosts=$2; shift ;;
+      --password-file) password_file=$2; shift ;;
+      --allow-ip) allow_ip=$2; shift ;;
+      --protect) protect=$2; shift ;;
+      --yes | -y) YES=1 ;;
+      *) die "Unknown option: $1" ;;
+    esac
+    shift
+  done
+  [[ -n $from && -f $from/controlarr.mjs ]] || die "Run install.sh, not this command."
+  [[ -d /run/systemd/system ]] || die "This installer needs systemd. On other systems use the Docker image."
+  has tar || die "tar is not installed."
+  has sha256sum || die "sha256sum is not installed (package coreutils)."
+
+  local version first=1
+  version=$(cat "$from/VERSION")
+  if [[ $mode == server ]] && server_installed; then first=0; fi
+  if [[ $mode == helper ]] && helper_installed; then first=0; fi
+
+  if [[ $mode == helper && ! -S /var/run/docker.sock ]]; then
+    warn "Docker does not seem to be running here (/var/run/docker.sock is missing). The helper is only useful on a machine that runs Docker."
+  fi
+
+  # Questions first, so nothing is half installed if the answers are cancelled.
+  if [[ $first == 1 && $mode == server ]]; then
+    local detected
+    detected=$(local_network)
+    say "ControlARR $version: server install"
+    ask port "Port for the web app" "${port:-8455}"
+    if [[ $YES != 1 ]]; then
+      say "Which networks may open ControlARR? Comma separated, for example 192.168.1.0/24."
+      say "Leave empty to allow every private address range."
+    fi
+    ask networks "Allowed networks" "${networks:-$detected}"
+    [[ -n $password_file ]] || read_new_password
+  elif [[ $first == 1 ]]; then
+    say "ControlARR $version: helper install (container control for a ControlARR server on another machine)"
+    ask port "Port for the helper" "${port:-8456}"
+    [[ $YES == 1 ]] || say "The helper can refuse every address except your ControlARR server."
+    ask allow_ip "Address of the ControlARR server (empty = any address with a valid pairing)" "$allow_ip"
+    ask protect "Containers the helper must never restart, comma separated (empty = none)" "$protect"
+  fi
+
+  step "Installing the program in $PREFIX/releases/$version"
+  mkdir -p "$PREFIX/releases" "$ETC"
+  if [[ $(readlink -f "$from") != "$PREFIX/releases/$version" ]]; then
+    rm -rf "$PREFIX/releases/$version"
+    cp -a "$from" "$PREFIX/releases/$version"
+  fi
+  chown -R root:root "$PREFIX/releases/$version"
+  chmod -R go-w "$PREFIX/releases/$version"
+  ln -sfn "releases/$version" "$PREFIX/current"
+  ln -sfn "$PREFIX/current/bin/controlarr" "$BIN_LINK"
+  local node
+  node=$(ensure_node)
+  echo "$node" > "$PREFIX/node-path"
+
+  if [[ $mode == server ]]; then
+    if ! id "$SVC_USER" >/dev/null 2>&1; then
+      step "Creating the limited user '$SVC_USER'"
+      useradd --system --user-group --home-dir "$DATA" --no-create-home --shell /usr/sbin/nologin "$SVC_USER"
+    fi
+    mkdir -p "$DATA"
+    chown -R "$SVC_USER:$SVC_USER" "$DATA"
+    chmod 700 "$DATA"
+    if [[ $first == 1 ]]; then
+      cat > "$ETC/controlarr.env" <<EOF
+# ControlARR server settings. After a change: sudo systemctl restart controlarr
+
+# Port of the web app.
+CONTROLARR_PORT=$port
+
+# Networks that may open ControlARR, comma separated (CIDR). Empty: every private address
+# range. Requests from anywhere else are refused before the login is even looked at.
+CONTROLARR_ALLOWED_NETWORKS=$networks
+
+# Host names you type in the browser besides the IP address, comma separated.
+CONTROLARR_ALLOWED_HOSTS=${hosts:-$(hostname)}
+
+# Password login: leave unset for "on unless turned off in Settings". "off" forces it off.
+#CONTROLARR_AUTH=on
+EOF
+    fi
+    chown "root:$SVC_USER" "$ETC/controlarr.env"
+    chmod 640 "$ETC/controlarr.env"
+  else
+    mkdir -p "$HELPER_DATA"
+    chmod 700 "$HELPER_DATA"
+    if [[ $first == 1 ]]; then
+      cat > "$ETC/helper.env" <<EOF
+# ControlARR helper settings. After a change: sudo systemctl restart controlarr-helper
+
+# Port the helper listens on.
+CONTROLARR_HELPER_PORT=$port
+
+# Only these addresses may call the helper, comma separated. Empty: any address, as long as
+# it presents the token it was given when pairing.
+CONTROLARR_HELPER_ALLOWED_IPS=$allow_ip
+
+# Containers the helper must never restart, comma separated.
+CONTROLARR_HELPER_PROTECTED=$protect
+
+# Only needed when they cannot be read from the containers' labels:
+#CONTROLARR_HELPER_COMPOSE_FILE=/opt/media/docker-compose.yml
+#CONTROLARR_HELPER_GLUETUN_CONTAINER=gluetun
+#CONTROLARR_HELPER_QBIT_CONTAINER=qbittorrent
+EOF
+    fi
+    chmod 600 "$ETC/helper.env"
+  fi
+
+  write_units "$node"
+
+  if [[ $mode == server && $first == 1 ]]; then
+    if [[ -n $password_file ]]; then
+      server_cli set-password < "$password_file" >/dev/null
+    elif [[ -n ${NEW_PASSWORD:-} ]]; then
+      printf '%s\n' "$NEW_PASSWORD" | server_cli set-password >/dev/null
+      unset NEW_PASSWORD
+    else
+      warn "no password was set. Nobody can sign in until you run: sudo controlarr set-password"
+    fi
+  fi
+
+  local unit=controlarr.service
+  [[ $mode == helper ]] && unit=controlarr-helper.service
+  step "Starting $unit"
+  systemctl enable --quiet "$unit"
+  systemctl restart "$unit"
+  if ! healthy "$node" "$version"; then
+    systemctl --no-pager --lines=20 status "$unit" || true
+    die "$unit did not start properly. The log is above; more with: journalctl -u ${unit%.service}"
+  fi
+
+  say
+  if [[ $mode == server ]]; then
+    say "ControlARR $version is running."
+    say "  Open:      http://$(local_address):$(env_value "$ETC/controlarr.env" CONTROLARR_PORT 8455)"
+    say "  Settings:  $ETC/controlarr.env"
+    say "  Data:      $DATA  (back this folder up; it holds the encryption key and your settings)"
+    say "  Commands:  controlarr status | logs | update | set-password | uninstall"
+  else
+    say "The ControlARR helper $version is running on port $(env_value "$ETC/helper.env" CONTROLARR_HELPER_PORT 8456)."
+    if [[ $first == 1 ]]; then
+      say
+      helper_cli pair-code
+      say "Helper address to enter there: $(local_address)"
+    fi
+    say "  Settings:  $ETC/helper.env"
+    say "  Commands:  controlarr helper pair-code | controlarr status | controlarr update | controlarr uninstall"
+  fi
+}
+
+read_new_password() {
+  if [[ $YES == 1 ]]; then return; fi
+  local a b
+  say "Choose the password for signing in to ControlARR (at least 8 characters)."
+  while :; do
+    read -r -s -p "Password: " a || true
+    echo
+    if [[ ${#a} -lt 8 ]]; then say "Too short."; continue; fi
+    read -r -s -p "Repeat it: " b || true
+    echo
+    [[ $a == "$b" ]] && break
+    say "The two entries are different. Try again."
+  done
+  NEW_PASSWORD=$a
+}
+
+# ---------------------------------------------------------------- update
+
+cmd_update() {
+  need_root
+  local tarball="" version="" force=0
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+      --tarball) tarball=$2; shift ;;
+      --version) version=$2; shift ;;
+      --force) force=1 ;;
+      --yes | -y) ;;
+      *) die "Unknown option: $1" ;;
+    esac
+    shift
+  done
+  [[ -L $PREFIX/current ]] || die "ControlARR is not installed here."
+
+  local old new prev dest node backup
+  old=$(current_version)
+  prev=$(readlink -f "$PREFIX/current")
+  STAGE=$(mktemp -d "$PREFIX/.stage.XXXXXX")
+  trap 'rm -rf "$STAGE"' EXIT
+  fetch_release "$STAGE" "$tarball" "$version"
+  new=$(cat "$STAGE/controlarr/VERSION")
+  if [[ $new == "$old" && $force == 0 ]]; then
+    say "ControlARR is already on $old."
+    return 0
+  fi
+  dest=$PREFIX/releases/$new
+
+  step "Stopping ControlARR $old"
+  # shellcheck disable=SC2046
+  systemctl stop $(units)
+  step "Saving settings and data"
+  backup=$(make_backup "$old")
+  say "    $backup"
+
+  step "Installing $new"
+  if [[ $dest == "$prev" ]]; then
+    prev=$PREFIX/releases/.previous
+    rm -rf "$prev"
+    mv "$dest" "$prev"
+  fi
+  rm -rf "$dest"
+  mv "$STAGE/controlarr" "$dest"
+  chown -R root:root "$dest"
+  chmod -R go-w "$dest"
+  ln -sfn "releases/$new" "$PREFIX/current"
+
+  local ok=1
+  node=$(ensure_node) || ok=0
+  if [[ $ok == 1 ]]; then
+    echo "$node" > "$PREFIX/node-path"
+    # The new version writes its own service files.
+    "$dest/bin/controlarr" _units "$node" || ok=0
+  fi
+  if [[ $ok == 1 ]]; then
+    step "Starting $new and checking that it answers"
+    # shellcheck disable=SC2046
+    systemctl start $(units) || ok=0
+    [[ $ok == 1 ]] && { healthy "$node" "$new" || ok=0; }
+  fi
+
+  if [[ $ok == 1 ]]; then
+    rm -rf "$PREFIX/releases/.previous"
+    prune_releases
+    say
+    say "Updated ControlARR from $old to $new."
+    return 0
+  fi
+
+  warn "ControlARR $new did not start. Going back to $old."
+  # shellcheck disable=SC2046
+  systemctl stop $(units) || true
+  rm -rf "$dest"
+  if [[ $prev == "$PREFIX/releases/.previous" ]]; then
+    mv "$prev" "$PREFIX/releases/$old"
+  fi
+  ln -sfn "releases/$old" "$PREFIX/current"
+  restore_backup "$backup"
+  node=$(cat "$PREFIX/node-path")
+  write_units "$node"
+  # shellcheck disable=SC2046
+  systemctl start $(units)
+  if healthy "$node" "$old"; then
+    say
+    die "The update to $new failed and was undone. ControlARR $old is running again with the settings it had before."
+  fi
+  die "The update to $new failed, and $old did not start again either. Settings and data from before the update are in $backup. Look at: journalctl -u controlarr"
+}
+
+prune_releases() {
+  local keep
+  keep=$(readlink -f "$PREFIX/current")
+  # shellcheck disable=SC2012
+  ls -1dt "$PREFIX"/releases/*/ 2>/dev/null | sed 's:/$::' | tail -n +$((KEEP_RELEASES + 1)) | while read -r d; do
+    [[ $d == "$keep" ]] || rm -rf "$d"
+  done
+}
+
+# ---------------------------------------------------------------- uninstall
+
+cmd_uninstall() {
+  need_root
+  local purge=0 reply=""
+  YES=0
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+      --purge) purge=1 ;;
+      --yes | -y) YES=1 ;;
+      *) die "Unknown option: $1" ;;
+    esac
+    shift
+  done
+  if [[ $YES == 0 ]]; then
+    if [[ $purge == 1 ]]; then say "This removes ControlARR together with its settings, data and backups."
+    else say "This removes ControlARR. Settings ($ETC), data ($DATA) and backups ($BACKUPS) are kept."
+    fi
+    read -r -p "Continue? [y/N] " reply || true
+    [[ ${reply,,} == y* ]] || die "Cancelled."
+  fi
+  local unit
+  for unit in controlarr.service controlarr-helper.service; do
+    if [[ -f $UNIT_DIR/$unit ]]; then
+      systemctl disable --now --quiet "$unit" 2>/dev/null || true
+      rm -f "$UNIT_DIR/$unit"
+    fi
+  done
+  systemctl daemon-reload
+  rm -f "$BIN_LINK"
+  rm -rf "$PREFIX"
+  if [[ $purge == 1 ]]; then
+    rm -rf "$ETC" "$DATA" "$HELPER_DATA" "$BACKUPS"
+    id "$SVC_USER" >/dev/null 2>&1 && userdel "$SVC_USER" 2>/dev/null || true
+    say "ControlARR and all of its settings and data were removed."
+  else
+    say "ControlARR was removed. Kept: $ETC, $DATA and $BACKUPS. Remove them too with: rm -rf $ETC $DATA $HELPER_DATA $BACKUPS"
+  fi
+}
+
+# ---------------------------------------------------------------- small commands
+
+cmd_status() {
+  say "ControlARR $(current_version)"
+  local unit
+  for unit in $(units); do
+    printf '  %-28s %s\n' "$unit" "$(systemctl is-active "$unit" 2>/dev/null || true)"
+  done
+  if server_installed; then say "  Web app: http://$(local_address):$(env_value "$ETC/controlarr.env" CONTROLARR_PORT 8455)"; fi
+}
+
+cmd_logs() {
+  local args=()
+  server_installed && args+=(-u controlarr)
+  helper_installed && args+=(-u controlarr-helper)
+  exec journalctl "${args[@]}" --no-pager -n "${1:-100}"
+}
+
+usage() {
+  cat <<EOF
+ControlARR $(current_version)
+
+  controlarr status              Version and whether the services are running
+  controlarr logs [LINES]        Recent log lines
+  controlarr restart             Restart the services
+  controlarr update              Update to the latest release. Settings and data are saved
+                                 first; if the new version does not start, the old one is put back.
+          --version X.Y.Z        ...to a given release
+          --tarball FILE         ...from a release file you downloaded
+  controlarr backup              Save settings and data to $BACKUPS
+  controlarr uninstall           Remove the program and keep settings and data
+          --purge                ...and remove settings, data and backups as well
+
+  controlarr set-password        Set or reset the login password (signs every device out)
+  controlarr auth on|off         Switch the password login on or off
+  controlarr helper pair-code    Show a new one-time code to pair the helper with a server
+  controlarr helper unpair       Make the helper forget every server it was paired with
+  controlarr version
+EOF
+}
+
+main() {
+  local cmd=${1:-help}
+  [[ $# -gt 0 ]] && shift
+  case $cmd in
+    _install) cmd_install "$@" ;;
+    _units) need_root; write_units "$1" ;;
+    update) cmd_update "$@" ;;
+    uninstall) cmd_uninstall "$@" ;;
+    status) cmd_status ;;
+    logs) cmd_logs "$@" ;;
+    restart)
+      need_root
+      # shellcheck disable=SC2046
+      systemctl restart $(units)
+      ;;
+    backup)
+      need_root
+      say "Saved to $(make_backup "$(current_version)")"
+      ;;
+    version | --version | -v) current_version ;;
+    help | --help | -h) usage ;;
+    helper)
+      helper_installed || die "The helper is not installed on this machine."
+      case ${1:-} in
+        pair-code | unpair) helper_cli "$@" ;;
+        *) die "Usage: controlarr helper pair-code | controlarr helper unpair" ;;
+      esac
+      ;;
+    set-password | auth)
+      server_installed || die "The ControlARR server is not installed on this machine (only the helper is)."
+      server_cli "$cmd" "$@"
+      ;;
+    *)
+      usage
+      exit 2
+      ;;
+  esac
+}
+
+main "$@"
