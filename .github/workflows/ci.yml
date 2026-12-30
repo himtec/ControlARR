@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r typecheck
+      - run: pnpm -r test
+      - name: Build the release file
+        run: pnpm release
+      - name: The release file starts
+        run: |
+          mkdir /tmp/unpacked && tar -xzf release/controlarr.tar.gz -C /tmp/unpacked
+          node /tmp/unpacked/controlarr/controlarr.mjs version
+      - name: The list of third-party licences is up to date
+        run: |
+          pnpm licenses
+          git diff --exit-code THIRD-PARTY-LICENSES.md
+
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck -S warning install/controlarr install/install.sh install/proxmox.sh docker/manage.sh .githooks/pre-commit .githooks/commit-msg
+
+  privacy:
+    # Generic checks only: secrets, private network addresses, e-mail addresses and author names.
+    # A maintainer's own word list stays on their machine and is used by the pre-commit hook.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Files, commit messages and author names
+        run: node scripts/check-private.mjs --all
+      - name: gitleaks
+        run: |
+          curl -fsSL -o /tmp/gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz
+          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --redact --no-banner
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Docker image
+        run: docker build -t controlarr:ci .
+      - name: The image starts and answers
+        run: |
+          docker run -d --name c -p 8455:8455 -e CONTROLARR_INITIAL_PASSWORD=ci-password-1 controlarr:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8455/api/health && exit 0; sleep 1; done
+          docker logs c; exit 1

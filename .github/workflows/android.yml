@@ -1,0 +1,121 @@
+name: Android APK
+
+on:
+  push:
+    paths:
+      - 'apps/web/**'
+      - 'apps/mobile/**'
+      - 'packages/shared/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/android.yml'
+      - 'apps/gateway/src/version.ts'   # APP_VERSION is the APK versionName
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Secrets can't be used in `if:` directly; expose whether release signing is configured.
+      HAS_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+      # versionCode must only ever increase, so it is the run number; versionName is the app version.
+      CONTROLARR_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the app version
+        run: |
+          v=$(sed -n "s/^export const APP_VERSION = '\([^']*\)'.*/\1/p" apps/gateway/src/version.ts)
+          [ -n "$v" ] || { echo "APP_VERSION not found in apps/gateway/src/version.ts"; exit 1; }
+          echo "CONTROLARR_VERSION_NAME=$v" >> "$GITHUB_ENV"
+          echo "App version $v, build ${{ github.run_number }}"
+
+      # pnpm version comes from "packageManager" in the root package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web app
+        run: pnpm --filter @controlarr/web build
+
+      - name: Copy web app into the Android project
+        run: pnpm --filter @controlarr/mobile exec cap sync android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Keep the debug signing key stable between runs, so a newer debug APK installs over an older one.
+      - name: Cache debug keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+
+      - name: Build debug APK
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Build signed release APK
+        if: env.HAS_SIGNING == 'true'
+        working-directory: apps/mobile/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/controlarr-release.jks"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          ./gradlew assembleRelease --stacktrace
+          rm -f "$ANDROID_KEYSTORE_FILE"
+
+      - name: Collect APKs
+        run: |
+          mkdir -p apk
+          cp apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk "apk/controlarr-${CONTROLARR_VERSION_NAME}-b${CONTROLARR_VERSION_CODE}-debug.apk"
+          if [ -f apps/mobile/android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "apk/controlarr-${CONTROLARR_VERSION_NAME}-b${CONTROLARR_VERSION_CODE}.apk"
+          fi
+          ls -la apk
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: controlarr-debug-apk
+          path: apk/*-debug.apk
+          if-no-files-found: error
+
+      - name: Upload release APK
+        if: env.HAS_SIGNING == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: controlarr-release-apk
+          path: |
+            apk/*.apk
+            !apk/*-debug.apk
+          if-no-files-found: error
