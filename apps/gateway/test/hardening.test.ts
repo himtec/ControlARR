@@ -217,6 +217,24 @@ describe('the passthrough only forwards what the web app uses', () => {
       ['tautulli', 'api/v2', 'GET', 'cmd=get_settings'],
       ['tautulli', 'api/v2', 'GET', 'cmd=pms_image_proxy&cmd=get_settings'],
       ['tautulli', 'api/v2', 'GET', 'cmd=pms_image_proxy;cmd=get_settings'],
+      ['tautulli', 'api/v2', 'GET', 'x=1;cmd=get_settings&cmd=pms_image_proxy'],
+      ['tautulli', 'api/v2', 'GET', 'cmd=pms_image_proxy&CMD=get_settings'],
+      // A path that a second parser would trim to a closed one.
+      ['sonarr', 'api/v3/config/host ', 'GET'],
+      ['sonarr', 'api/v3/config/host.', 'GET'],
+      ['sonarr', 'api/v3/config/host;x', 'GET'],
+      ['sonarr', 'api/v3/config/host\u200b', 'GET'],
+      ['sonarr', 'api/v3/config/host.jpg', 'GET'],
+      // Calls the web app never makes: these can show or send keys the service holds.
+      ['sonarr', 'api/v3/config/ui', 'GET'],
+      ['sonarr', 'api/v3/notification', 'GET'],
+      ['sonarr', 'api/v3/downloadclient/test', 'POST'],
+      ['sonarr', 'api/v3/indexer/test', 'POST'],
+      ['sonarr', 'api/v3/system/backup/restore/upload', 'POST'],
+      ['sonarr', 'api/v3/log/file/sonarr.txt', 'GET'],
+      ['prowlarr', 'api/v1/applications/test', 'POST'],
+      ['prowlarr', 'api/v1/applications/1', 'PUT'],
+      ['prowlarr', 'api/v1/downloadclient', 'POST'],
       ['plex', 'photo/:/transcode', 'POST'],
       ['plex', 'library/sections', 'GET'],
       ['jellyfin', 'System/Configuration', 'GET'],
@@ -230,6 +248,14 @@ describe('the passthrough only forwards what the web app uses', () => {
       ['immich', 'api/api-keys', 'GET'],
     ];
     for (const [type, p, method, qs] of closed) expect([type, p, typeof passthroughDenied(type, p, method, new URLSearchParams(qs))]).toEqual([type, p, 'string']);
+
+    // A picture token opens pictures and nothing else.
+    const pic = (type: Parameters<typeof passthroughDenied>[0], p: string, method = 'GET', qs = '') => passthroughDenied(type, p, method, new URLSearchParams(qs), true);
+    expect(pic('sonarr', 'MediaCover/12/poster-250.jpg')).toBeUndefined();
+    expect(pic('plex', 'photo/:/transcode')).toBeUndefined();
+    expect(pic('tautulli', 'api/v2', 'GET', 'cmd=pms_image_proxy&img=%2Fx')).toBeUndefined();
+    for (const [type, p, method] of [['sonarr', 'api/v3/series', 'GET'], ['sonarr', 'api/v3/release', 'GET'], ['qbittorrent', 'api/v2/torrents/info', 'GET'], ['qbittorrent', 'api/v2/torrents/pause', 'GET'], ['agent', 'v1/containers', 'GET'], ['sonarr', 'MediaCover/12/poster-250.jpg', 'POST']] as const)
+      expect([type, p, typeof pic(type, p, method)]).toEqual([type, p, 'string']);
   });
 
   it('applies the rules to the request as the service would read it', async () => {
@@ -241,10 +267,28 @@ describe('the passthrough only forwards what the web app uses', () => {
 
     expect(await raw(port, 'GET', `/api/i/${id}/api/v3/series`, { cookie })).toBe(200);
     const before = service.seen.length;
-    for (const p of ['api/v3/x/../config/host', 'api/v3/./config/host', 'api%5Cv3%5Cconfig%5Chost', 'api/v3/x/%2e%2e/config/host', 'api/v3/x/%252e%252e/config/host', 'initialize.json', '%2F%2Fevil.example/x', 'api/v3/config/host%3Fx']) {
+    for (const p of ['api/v3/x/../config/host', 'api/v3/./config/host', 'api%5Cv3%5Cconfig%5Chost', 'api/v3/x/%2e%2e/config/host', 'api/v3/x/%252e%252e/config/host', 'initialize.json', '%2F%2Fevil.example/x', 'api/v3/config/host%3Fx', 'api/v3/config/host%20', 'api/v3/config/host%09', 'api/v3/config/host.', 'api/v3/config/host;x', 'api/v3/config/host%E2%80%8B', 'api/v3/notification', 'api/v3/system/backup']) {
       expect([p, await raw(port, 'GET', `/api/i/${id}/${p}`, { cookie })]).toEqual([p, 403]);
     }
     expect(service.seen.length).toBe(before);
+  });
+
+  it('never sends anything but a picture request for a picture token', async () => {
+    const service = await fakeService();
+    const { base, port, signIn, built } = await start();
+    const cookie = await signIn();
+    const { id } = (await (await fetch(`${base}/api/instances`, { method: 'POST', headers: { ...W, cookie }, body: JSON.stringify({ type: 'sonarr', name: 'Sonarr', baseUrl: service.url, apiKey: 'k' }) })).json()) as { id: string };
+    const app = (await (await fetch(`${base}/api/auth/login`, { method: 'POST', headers: W, body: JSON.stringify({ password: PASSWORD, client: 'app' }) })).json()) as { imageToken: string };
+    expect(app.imageToken).toBeTruthy();
+    const before = service.seen.length;
+    for (const p of ['api/v3/system/status', 'api/v3/series', 'api/v3/release?seriesId=1', 'api/v3/command'])
+      expect([p, await raw(port, 'GET', `/api/i/${id}/${p}${p.includes('?') ? '&' : '?'}_img=${app.imageToken}`)]).toEqual([p, 401]);
+    expect(service.seen.length).toBe(before);
+    // A picture path is sent on, without the token.
+    await raw(port, 'GET', `/api/i/${id}/MediaCover/1/poster.jpg?_img=${app.imageToken}`);
+    expect(service.seen.length).toBe(before + 1);
+    expect(service.seen.at(-1)!.url).toBe('/MediaCover/1/poster.jpg');
+    void built;
   });
 
   it('marks forwarded answers so a service page cannot run inside ControlARR', async () => {
@@ -273,6 +317,20 @@ describe('wrong guesses cannot be raced or used to lock others out', () => {
     expect(results.filter((s) => s === 401)).toHaveLength(3);
     expect(results.filter((s) => s === 429)).toHaveLength(37);
     expect(built.store.listEvents().filter((e) => e.title === 'Wrong password at login')).toHaveLength(3);
+  });
+
+  it('counts wrong passwords on the other password checks too', async () => {
+    const { base, signIn, login } = await start();
+    const cookie = await signIn();
+    const headers = { ...W, cookie };
+    const change = () => fetch(`${base}/api/auth/password`, { method: 'POST', headers, body: JSON.stringify({ current: 'not the password', next: 'another long password' }) }).then((r) => r.status);
+    const toggle = () => fetch(`${base}/api/auth/enabled`, { method: 'PUT', headers, body: JSON.stringify({ enabled: false, password: 'not the password' }) }).then((r) => r.status);
+    const results = await Promise.all([...Array.from({ length: 15 }, change), ...Array.from({ length: 15 }, toggle)]);
+    expect(results.filter((s) => s === 400)).toHaveLength(3);
+    expect(results.filter((s) => s === 429)).toHaveLength(27);
+    // The login is still on and the password unchanged; the right one has to wait like any other.
+    expect((await login(PASSWORD)).status).toBe(429);
+    expect((await fetch(`${base}/api/instances`, { headers: { cookie } })).status).toBe(200);
   });
 
   it('never makes other addresses wait longer than ten seconds', () => {

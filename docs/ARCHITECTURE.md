@@ -50,7 +50,8 @@ connection. The web app reaches a service in one of two ways:
 
 - *Pass-through*: `/api/i/<instance id>/<path>` is forwarded to the service with its credential
   added. `passthrough-policy.ts` decides what may be forwarded. It is an allow-list: each
-  service type names the calls the web app makes, and everything else is refused. For the
+  service type names the calls the web app makes, by method and path, and everything else is
+  refused. A new page that needs another call must add it there. For the
   helper, only its four routes are allowed.
 - *Normalised routes* (`features/`): the server calls the service and returns a shape the web
   app understands, the same for every download client, for example. This is how the app reaches

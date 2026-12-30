@@ -18,8 +18,10 @@ const OTHER_ID = 10455;
 
 export function supervise() {
   const script = process.argv[1];
-  let uid = Number(process.env.CONTROLARR_UID || 1000);
-  let gid = Number(process.env.CONTROLARR_GID || 1000);
+  // The web part never runs as root: 0, or anything that is not a number, falls back to 1000.
+  const id = (v: string | undefined) => (/^[1-9]\d{0,8}$/.test(v ?? '') ? Number(v) : 1000);
+  let uid = id(process.env.CONTROLARR_UID);
+  let gid = id(process.env.CONTROLARR_GID);
   const dockerSocket = process.env.CONTROLARR_HELPER_DOCKER_SOCKET ?? process.env.DOCKER_SOCKET ?? '/var/run/docker.sock';
   const helperSocket = process.env.CONTROLARR_HELPER_SOCKET ?? '/run/controlarr/helper.sock';
   const root = process.getuid?.() === 0;
@@ -56,8 +58,9 @@ export function supervise() {
   if (root) {
     try {
       const st = fs.statSync(dockerSocket);
-      if (st.uid === uid) uid = OTHER_ID;
-      if (st.gid === gid) gid = OTHER_ID;
+      const free = [OTHER_ID, OTHER_ID + 1, OTHER_ID + 2].filter((n) => n !== st.uid && n !== st.gid)[0]!;
+      if (st.uid === uid) uid = free;
+      if (st.gid === gid) gid = free;
       if (st.mode & 0o006) console.error(`Warning: ${dockerSocket} can be opened by every user on the host, so the web part is not kept away from Docker. Fix its permissions on the host (660).`);
     } catch {
       /* no socket mounted */

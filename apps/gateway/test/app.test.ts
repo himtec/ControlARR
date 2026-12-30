@@ -169,7 +169,7 @@ describe('instances', () => {
 
 describe('proxy', () => {
   it('injects the Sonarr API key server-side', async () => {
-    const res = await fetch(`${base}/api/i/${ids.sonarr}/api/v3/system/status`);
+    const res = await fetch(`${base}/api/i/${ids.sonarr}/api/v3/queue`);
     expect(res.status).toBe(200);
     expect(up.seen.at(-1)!.headers['x-api-key']).toBe('good');
   });

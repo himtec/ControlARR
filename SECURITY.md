@@ -50,7 +50,7 @@ The only request that skips the first two checks is `GET /api/health`.
 - Wrong guesses are slowed down per address (two free, then 1 s, 2 s, 4 s … up to 5 minutes) and
   across all addresses after ten (a wait of at most 10 seconds, so that one device cannot lock
   the others out). Passwords are checked one at a time, so a burst of parallel guesses gains
-  nothing. Sign-ins and wrong passwords are written to the activity feed.
+  nothing. The same counter covers the two places in Settings that ask for the password again. Sign-ins and wrong passwords are written to the activity feed.
 - A browser session is a random 256-bit token in a cookie with `HttpOnly` and `SameSite=Strict`.
   The Android app sends its token in an `Authorization` header. The server stores only SHA-256
   hashes of tokens. Sessions end after 30 days without use (browser) or 180 days (app), when
@@ -60,7 +60,7 @@ The only request that skips the first two checks is `GET /api/health`.
   network, put it behind a VPN or a reverse proxy with HTTPS.
 - Pictures in the Android app are loaded by `<img>` tags, which cannot send a header. For those
   the app uses a separate token derived from the session. The server accepts it only for `GET`
-  requests to a service's proxy path and only returns the answer if it is an image.
+  requests for a picture (cover art and posters), and only returns the answer if it is an image.
 
 The login can be turned off. Then the first three layers are all that is left, and container
 control is disabled.
@@ -80,13 +80,20 @@ services' credentials. Protect backups of it accordingly.
 
 The server forwards requests only to the addresses of services you have added; it is not a
 general proxy. What the browser may ask it to forward is an allow-list of the calls the web app
-makes: the API of the *arr apps except their host configuration, the torrent and transfer calls
-of qBittorrent, pictures from Plex, Jellyfin, Audiobookshelf and Tautulli, and pausing a Tdarr
-worker. Nothing else is forwarded. For every other service (the other download clients, Jackett,
-Autobrr, Portainer, Pi-hole, AdGuard Home, TrueNAS, Proxmox and the rest) the web app uses
-ControlARR's own narrower routes. A path that could be read in two ways (dot segments, encoded
-characters, backslashes) is refused before the rules are applied, and a forwarded answer is
-marked so that a browser will not run it as a page of ControlARR.
+makes, by method and path: for the *arr apps the library, queue, history, calendar, search,
+command, log and (in Prowlarr) indexer calls; the torrent and transfer calls of qBittorrent;
+pictures from Plex, Jellyfin, Audiobookshelf and Tautulli; and pausing a Tdarr worker. Nothing
+else is forwarded: not the settings, host configuration, notifications or backups of an *arr
+app, and not the "test" and "save" calls of its download clients and connected apps. For every
+other service (the other download clients, Jackett, Autobrr, Portainer, Pi-hole, AdGuard Home,
+TrueNAS, Proxmox and the rest) the web app uses ControlARR's own narrower routes. A path may
+only contain plain characters; anything that could be read in two ways (dot segments, encoded
+characters, spaces, semicolons, backslashes) is refused before the rules are applied. A
+forwarded answer is marked so that a browser will not run it as a page of ControlARR.
+
+What remains open is what the pages need. In particular the Prowlarr page reads the indexer
+list as Prowlarr returns it and saves an indexer back when you switch it on or off. Current
+Prowlarr versions mask the secrets in that list; very old ones may not.
 
 Access decisions (login, the write check, which paths are open) are made on the route the
 server matched, never on the text of the URL, so writing a path in an unusual way does not

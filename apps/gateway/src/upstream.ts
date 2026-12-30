@@ -201,6 +201,7 @@ export class Upstream {
           headers: { 'Content-Type': 'application/x-www-form-urlencoded', Referer: origin + '/', Origin: origin },
           body: new URLSearchParams({ username: inst.username ?? '', password: inst.password ?? '' }),
           signal: AbortSignal.timeout(10_000),
+          redirect: 'manual',
         });
       } catch (err) {
         throw describeFetchError(err);
@@ -246,6 +247,7 @@ export class Upstream {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ method: 'auth.login', params: [inst.password], id: 1 }),
                 signal: AbortSignal.timeout(10_000),
+                redirect: 'manual',
                 ...extra,
               } as RequestInit)
             : await f(joinUrl(inst.baseUrl, '/api/auth'), {
@@ -253,6 +255,7 @@ export class Upstream {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ password: inst.password }),
                 signal: AbortSignal.timeout(10_000),
+                redirect: 'manual',
                 ...extra,
               } as RequestInit);
       } catch (err) {

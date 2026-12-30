@@ -177,6 +177,8 @@ export interface AuthOptions {
   now?: () => number;
 }
 
+const TOO_MANY = 'Too many wrong passwords. Try again shortly.';
+
 export class AuthService {
   readonly limiter: GuessLimiter;
   private now: () => number;
@@ -327,13 +329,30 @@ export class AuthService {
 
   // ---------- actions ----------
 
-  /** Logins are checked one at a time, so a burst of parallel guesses cannot get ahead of the limiter. */
-  private loginQueue: Promise<unknown> = Promise.resolve();
+  /**
+   * Every password check runs one at a time and through the limiter, so a burst of parallel
+   * guesses cannot get ahead of it, whichever route the guesses come in on.
+   */
+  private checkQueue: Promise<unknown> = Promise.resolve();
+
+  private oneAtATime<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.checkQueue.then(fn);
+    this.checkQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Checks a password for a caller that is already past the login. Counts wrong ones like the login does. */
+  private async checkPassword(ip: string, password: string): Promise<'ok' | 'wrong' | 'wait' | 'none'> {
+    const hash = this.store.auth().passwordHash;
+    if (!hash) return 'none';
+    if (this.limiter.waitMs(ip) > 0) return 'wait';
+    if (await verifyPassword(password, hash)) return 'ok';
+    this.limiter.wrong(ip);
+    return 'wrong';
+  }
 
   login(ip: string, password: string, kind: StoredSession['kind'], label: string): Promise<LoginResult> {
-    const run = this.loginQueue.then(() => this.loginNow(ip, password, kind, label));
-    this.loginQueue = run.catch(() => undefined);
-    return run;
+    return this.oneAtATime(() => this.loginNow(ip, password, kind, label));
   }
 
   private async loginNow(ip: string, password: string, kind: StoredSession['kind'], label: string): Promise<LoginResult> {
@@ -379,25 +398,33 @@ export class AuthService {
   }
 
   /** Change the password from inside the app. Every other device is signed out. */
-  async changePassword(current: StoredSession, oldPassword: string, next: string): Promise<string | undefined> {
-    const a = this.store.auth();
-    if (!a.passwordHash || !(await verifyPassword(oldPassword, a.passwordHash))) return 'The current password is wrong.';
-    const problem = passwordProblem(next);
-    if (problem) return problem;
-    a.passwordHash = await hashPassword(next);
-    a.sessions = a.sessions.filter((s) => s.id === current.id);
-    this.store.saveAuth();
-    return undefined;
+  changePassword(ip: string, current: StoredSession, oldPassword: string, next: string): Promise<string | undefined> {
+    return this.oneAtATime(async () => {
+      const check = await this.checkPassword(ip, oldPassword);
+      if (check === 'wait') return TOO_MANY;
+      if (check !== 'ok') return 'The current password is wrong.';
+      const problem = passwordProblem(next);
+      if (problem) return problem;
+      const a = this.store.auth();
+      a.passwordHash = await hashPassword(next);
+      a.sessions = a.sessions.filter((s) => s.id === current.id);
+      this.store.saveAuth();
+      return undefined;
+    });
   }
 
-  async setEnabled(on: boolean, password: string): Promise<string | undefined> {
-    if (this.config.authOverride) return 'The login is fixed by the CONTROLARR_AUTH setting on the server, so it cannot be changed here.';
-    const a = this.store.auth();
-    if (!a.passwordHash) return 'Set a password on the server first: controlarr set-password';
-    if (!(await verifyPassword(password, a.passwordHash))) return 'Wrong password.';
-    a.enabled = on;
-    this.store.saveAuth();
-    return undefined;
+  setEnabled(ip: string, on: boolean, password: string): Promise<string | undefined> {
+    return this.oneAtATime(async () => {
+      if (this.config.authOverride) return 'The login is fixed by the CONTROLARR_AUTH setting on the server, so it cannot be changed here.';
+      const check = await this.checkPassword(ip, password);
+      if (check === 'none') return 'Set a password on the server first: controlarr set-password';
+      if (check === 'wait') return TOO_MANY;
+      if (check !== 'ok') return 'Wrong password.';
+      const a = this.store.auth();
+      a.enabled = on;
+      this.store.saveAuth();
+      return undefined;
+    });
   }
 
   status(req: FastifyRequest): AuthStatus {
@@ -531,8 +558,8 @@ export function registerAuth(app: FastifyInstance, auth: AuthService) {
   app.post('/api/auth/password', async (req, reply) => {
     const s = needSession(req);
     const body = z.object({ current: z.string().max(500), next: z.string().max(500) }).parse(req.body);
-    const problem = await auth.changePassword(s, body.current, body.next);
-    if (problem) return reply.code(400).send({ error: problem });
+    const problem = await auth.changePassword(req.socket.remoteAddress ?? 'unknown', s, body.current, body.next);
+    if (problem) return reply.code(problem === TOO_MANY ? 429 : 400).send({ error: problem });
     return { ok: true };
   });
 
@@ -541,13 +568,8 @@ export function registerAuth(app: FastifyInstance, auth: AuthService) {
     const body = z.object({ enabled: z.boolean(), password: z.string().max(500) }).parse(req.body);
     // Turning it back on while it is off: there is no session to check, the password is the proof.
     if (auth.required()) needSession(req);
-    const ip = req.socket.remoteAddress ?? 'unknown';
-    if (auth.limiter.waitMs(ip) > 0) return reply.code(429).send({ error: 'Too many wrong passwords. Try again shortly.' });
-    const problem = await auth.setEnabled(body.enabled, body.password);
-    if (problem) {
-      if (problem === 'Wrong password.') auth.limiter.wrong(ip);
-      return reply.code(400).send({ error: problem });
-    }
+    const problem = await auth.setEnabled(req.socket.remoteAddress ?? 'unknown', body.enabled, body.password);
+    if (problem) return reply.code(problem === TOO_MANY ? 429 : 400).send({ error: problem });
     return { ok: true, enabled: body.enabled };
   });
 }

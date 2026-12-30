@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { passthroughDenied } from './passthrough-policy';
+import { cleanSubPath, passthroughDenied } from './passthrough-policy';
 import { timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -9,7 +9,7 @@ import { INSTANCE_TYPES, NOTIFY_RULE_LABELS, NOTIFY_RULES, type InstanceInput } 
 import { APP_VERSION, type AppConfig } from './config';
 import { SecretBox, resolveSecret } from './crypto';
 import { Store } from './store';
-import { Upstream, UpstreamError, describeFetchError } from './upstream';
+import { Upstream, UpstreamError, describeFetchError, joinUrl } from './upstream';
 import { Notifier, sendTelegram } from './notifier';
 import { Monitor } from './monitor';
 import { OverviewService } from './overview';
@@ -182,8 +182,16 @@ export async function buildApp(opts: BuildOptions): Promise<Built> {
     // Forward the query string untouched, minus our own picture token.
     const kept = rawQuery(req.url).split('&').filter((kv) => kv && kv.split('=')[0] !== IMAGE_PARAM).join('&');
     const qs = kept ? `?${kept}` : '';
-    const denied = passthroughDenied(inst.type, req.params['*'], req.method, new URLSearchParams(kept));
-    if (denied) return reply.code(403).send({ error: `ControlARR does not pass this request on to ${inst.name}`, hint: denied });
+    const denied = passthroughDenied(inst.type, req.params['*'], req.method, new URLSearchParams(kept), req.imageOnly === true);
+    if (denied) {
+      // A picture token learns nothing about what exists: it gets the same answer as no token.
+      if (req.imageOnly) return reply.code(401).send({ error: 'Sign in first', login: true });
+      return reply.code(403).send({ error: `ControlARR does not pass this request on to ${inst.name}`, hint: denied });
+    }
+    // Last check on the address that is really sent: its path must be the checked path, unchanged.
+    const sub = cleanSubPath(req.params['*'])!;
+    const target = new URL(joinUrl(inst.baseUrl, `/${sub}`));
+    if (target.pathname !== `${new URL(inst.baseUrl).pathname.replace(/\/+$/, '')}/${sub}`) return reply.code(403).send({ error: `ControlARR does not pass this request on to ${inst.name}`, hint: 'This path is not valid.' });
     const headers: Record<string, string> = {};
     for (const h of FORWARD_REQ_HEADERS) {
       const v = req.headers[h];
@@ -195,11 +203,10 @@ export async function buildApp(opts: BuildOptions): Promise<Built> {
     }
     // Interactive release search queries every indexer and can take a while.
     // Release/indexer searches query every indexer; helper actions re-create containers.
-    const sub = req.params['*'];
     const slow = (/(^|\/)(release|search)$/.test(sub) && req.method === 'GET') || /^v1\/actions\//.test(sub) || /indexer\/testall$/.test(sub);
     let res: Response;
     try {
-      res = await up.request(inst, `/${req.params['*']}${qs}`, {
+      res = await up.request(inst, `/${sub}${qs}`, {
         method: req.method,
         headers,
         body: body as BodyInit | undefined,
@@ -219,7 +226,7 @@ export async function buildApp(opts: BuildOptions): Promise<Built> {
     }
     // A service's own pages must never run as part of ControlARR in the browser.
     reply.header('Content-Security-Policy', "sandbox; default-src 'none'");
-    const isCover = /MediaCover\//i.test(req.params['*']);
+    const isCover = /MediaCover\//i.test(sub);
     reply.header('Cache-Control', isCover && res.ok ? 'private, max-age=86400' : 'no-store');
     if (res.status >= 300 && res.status < 400) {
       return reply.code(502).send({ error: 'Service redirected (login page?)', hint: 'Check the API key / URL base.' });
