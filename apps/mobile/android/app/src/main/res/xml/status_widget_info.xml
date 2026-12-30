@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Refreshed by WorkManager (every 15 min) and the refresh button; updatePeriodMillis is a fallback. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_description"
+    android:initialLayout="@layout/widget_status"
+    android:minWidth="180dp"
+    android:minHeight="100dp"
+    android:minResizeWidth="150dp"
+    android:minResizeHeight="90dp"
+    android:previewLayout="@layout/widget_status"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="3"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

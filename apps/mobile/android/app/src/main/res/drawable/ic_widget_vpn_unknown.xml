@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unknown / not connected to the gateway: hollow circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF9AA3B2"
+        android:strokeWidth="2.2"
+        android:pathData="M12,3A9,9 0,1 0,12 21A9,9 0,1 0,12 3Z" />
+    <path
+        android:fillColor="#FF9AA3B2"
+        android:pathData="M10.8,15.6L13.2,15.6L13.2,18L10.8,18Z M9,9.5C9,7.8 10.3,6.6 12,6.6C13.7,6.6 15,7.8 15,9.3C15,10.6 14.2,11.3 13.3,11.9C12.9,12.2 12.9,12.5 12.9,13.6L11.1,13.6C11.1,12.1 11.3,11.4 12.2,10.8C12.9,10.3 13.2,10 13.2,9.4C13.2,8.8 12.7,8.3 12,8.3C11.3,8.3 10.8,8.8 10.8,9.5Z" />
+</vector>

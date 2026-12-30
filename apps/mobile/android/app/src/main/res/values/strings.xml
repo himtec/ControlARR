@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ControlARR</string>
+    <string name="title_activity_main">ControlARR</string>
+    <string name="package_name">app.launchcontrolarr</string>
+    <string name="custom_url_scheme">app.launchcontrolarr</string>
+    <string name="share_label">Add to ControlARR</string>
+    <string name="widget_name">ControlARR status</string>
+    <string name="widget_description">VPN state, public IP country, download speed and active downloads</string>
+    <string name="widget_loading">ControlARR</string>
+    <string name="widget_refresh">Refresh</string>
+    <string name="widget_vpn_icon">VPN state</string>
+    <string name="channel_alerts">Server alerts</string>
+    <string name="channel_alerts_description">VPN down, IP leak, qBittorrent detached, service down, imports</string>
+</resources>

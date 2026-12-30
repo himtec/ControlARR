@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon: white rocket silhouette (Android tints it). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M256,92C314,132 348,196 348,268C348,294 344,318 336,340L256,384L176,340C168,318 164,294 164,268C164,196 198,132 256,92Z M222,232A34,34 0,1 0,290 232A34,34 0,1 0,222 232Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M196,352L162,410L232,384Z M316,352L350,410L280,384Z M236,392L276,392L256,444Z" />
+</vector>
