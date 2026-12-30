@@ -1,0 +1,20 @@
+{
+  "name": "controlarr",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter ./apps/* dev",
+    "build": "pnpm --filter @controlarr/web build && pnpm --filter @controlarr/gateway build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "mock": "pnpm --filter @controlarr/mock dev",
+    "release": "node scripts/build-release.mjs",
+    "licenses": "node scripts/third-party-licenses.mjs",
+    "check": "node scripts/check-private.mjs --all",
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
+    "mobile:sync": "pnpm --filter @controlarr/web build && pnpm --filter @controlarr/mobile exec cap sync android"
+  },
+  "engines": { "node": ">=22" }
+}

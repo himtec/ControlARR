@@ -1,0 +1,13 @@
+.git
+.github
+**/node_modules
+**/dist
+release
+docs
+data
+docker/data
+docker/helper-data
+docker/backups
+docker/.env
+apps/mobile/android
+PROGRESS.md
