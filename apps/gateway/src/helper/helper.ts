@@ -49,22 +49,23 @@ export function loadHelperConfig(env: NodeJS.ProcessEnv = process.env): HelperCo
   const list = (v?: string) => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   // CONTROLARR_HELPER_* are the current names. The short names are what the separate agent
   // image used, and they still work.
-  const pick = (name: string, old: string) => env[`CONTROLARR_HELPER_${name}`] ?? env[old];
+  // A name that is set but empty (as Compose passes an unset value) counts as not set.
+  const pick = (name: string, old: string) => env[`CONTROLARR_HELPER_${name}`] || env[old];
   const token = pick('TOKEN', 'AGENT_TOKEN') || undefined;
   if (token !== undefined && token.length < 16) throw new Error('The helper token must be at least 16 characters. Leave it unset to pair with a one-time code instead.');
   const group = env.CONTROLARR_HELPER_SOCKET_GROUP;
   return {
     socketPath: env.CONTROLARR_HELPER_SOCKET || undefined,
     socketGroup: group && /^\d+$/.test(group) ? Number(group) : undefined,
-    port: Number(pick('PORT', 'AGENT_PORT') ?? 8456),
-    host: env.CONTROLARR_HELPER_HOST ?? '0.0.0.0',
-    stateDir: path.resolve(env.CONTROLARR_HELPER_STATE ?? env.CONTROLARR_DATA ?? '/var/lib/controlarr-helper'),
+    port: Number(pick('PORT', 'AGENT_PORT') || 8456),
+    host: env.CONTROLARR_HELPER_HOST || '0.0.0.0',
+    stateDir: path.resolve(env.CONTROLARR_HELPER_STATE || env.CONTROLARR_DATA || '/var/lib/controlarr-helper'),
     token,
-    dockerSocket: pick('DOCKER_SOCKET', 'DOCKER_SOCKET') ?? '/var/run/docker.sock',
+    dockerSocket: pick('DOCKER_SOCKET', 'DOCKER_SOCKET') || '/var/run/docker.sock',
     composeFile: pick('COMPOSE_FILE', 'COMPOSE_FILE') || undefined,
     composeProject: pick('COMPOSE_PROJECT', 'COMPOSE_PROJECT') || undefined,
-    gluetun: pick('GLUETUN_CONTAINER', 'GLUETUN_CONTAINER') ?? 'gluetun',
-    qbit: pick('QBIT_CONTAINER', 'QBIT_CONTAINER') ?? 'qbittorrent',
+    gluetun: pick('GLUETUN_CONTAINER', 'GLUETUN_CONTAINER') || 'gluetun',
+    qbit: pick('QBIT_CONTAINER', 'QBIT_CONTAINER') || 'qbittorrent',
     qbitService: pick('QBIT_SERVICE', 'QBIT_SERVICE') || undefined,
     protectedNames: list(pick('PROTECTED', 'PROTECTED')),
     allowedIps: list(pick('ALLOWED_IPS', 'AGENT_ALLOWED_IPS')),

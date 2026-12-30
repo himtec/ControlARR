@@ -9,6 +9,10 @@
 #
 #   docker compose exec controlarr controlarr set-password
 
+# One fixed project name, whatever the folder is called, so these commands only ever touch
+# the two containers below.
+name: controlarr
+
 services:
   controlarr:
     image: ${CONTROLARR_IMAGE:-ghcr.io/himtec/controlarr}:${CONTROLARR_VERSION:-latest}
@@ -22,6 +26,15 @@ services:
       CONTROLARR_ALLOWED_HOSTS: ${CONTROLARR_ALLOWED_HOSTS:-}
       CONTROLARR_AUTH: ${CONTROLARR_AUTH:-}
       CONTROLARR_INITIAL_PASSWORD: ${CONTROLARR_INITIAL_PASSWORD:-}
+      CONTROLARR_INITIAL_PASSWORD_FILE: ${CONTROLARR_INITIAL_PASSWORD_FILE:-}
+      CONTROLARR_SECRET: ${CONTROLARR_SECRET:-}
+      # Used only with container control on this machine (the Docker socket line below).
+      CONTROLARR_HELPER_PROTECTED: ${CONTROLARR_HELPER_PROTECTED:-}
+      CONTROLARR_HELPER_GLUETUN_CONTAINER: ${CONTROLARR_HELPER_GLUETUN_CONTAINER:-}
+      CONTROLARR_HELPER_QBIT_CONTAINER: ${CONTROLARR_HELPER_QBIT_CONTAINER:-}
+      CONTROLARR_HELPER_COMPOSE_FILE: ${CONTROLARR_HELPER_COMPOSE_FILE:-}
+      CONTROLARR_HELPER_COMPOSE_PROJECT: ${CONTROLARR_HELPER_COMPOSE_PROJECT:-}
+      CONTROLARR_HELPER_QBIT_SERVICE: ${CONTROLARR_HELPER_QBIT_SERVICE:-}
     volumes:
       # Settings, the encryption key and the event history. Back this folder up.
       - ./data:/data
@@ -49,6 +62,11 @@ services:
       TZ: ${TZ:-UTC}
       CONTROLARR_HELPER_ALLOWED_IPS: ${CONTROLARR_HELPER_ALLOWED_IPS:-}
       CONTROLARR_HELPER_PROTECTED: ${CONTROLARR_HELPER_PROTECTED:-}
+      CONTROLARR_HELPER_GLUETUN_CONTAINER: ${CONTROLARR_HELPER_GLUETUN_CONTAINER:-}
+      CONTROLARR_HELPER_QBIT_CONTAINER: ${CONTROLARR_HELPER_QBIT_CONTAINER:-}
+      CONTROLARR_HELPER_COMPOSE_FILE: ${CONTROLARR_HELPER_COMPOSE_FILE:-}
+      CONTROLARR_HELPER_COMPOSE_PROJECT: ${CONTROLARR_HELPER_COMPOSE_PROJECT:-}
+      CONTROLARR_HELPER_QBIT_SERVICE: ${CONTROLARR_HELPER_QBIT_SERVICE:-}
     volumes:
       - ./helper-data:/data
       - /var/run/docker.sock:/var/run/docker.sock

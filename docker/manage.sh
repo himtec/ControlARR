@@ -2,16 +2,38 @@
 # Day-to-day commands for a ControlARR install that runs with Docker Compose.
 # Keep this file next to compose.yml and run it from anywhere:
 #
-#   ./manage.sh status
+#   ./manage.sh status | version
 #   ./manage.sh logs [LINES]
+#   ./manage.sh restart
 #   ./manage.sh update [VERSION]     save settings and data, switch to VERSION (default: latest),
 #                                    and go back if the new version does not start
 #   ./manage.sh backup               save settings and data to ./backups
 #   ./manage.sh set-password         set or reset the login password
 #   ./manage.sh auth on|off          switch the password login on or off
 #   ./manage.sh pair-code            helper mode: show a new one-time pairing code
-#   ./manage.sh uninstall [--purge]  stop and remove the containers (--purge: data and images too)
+#   ./manage.sh unpair               helper mode: forget every server it was paired with
+#   ./manage.sh uninstall [--purge]  stop and remove the containers (--purge: settings, data,
+#                                    backups and images too)
 set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Day-to-day commands for a ControlARR install that runs with Docker Compose.
+
+  ./manage.sh status | version
+  ./manage.sh logs [LINES]
+  ./manage.sh restart
+  ./manage.sh update [VERSION]     save settings and data, switch to VERSION (default: latest),
+                                   and go back if the new version does not start
+  ./manage.sh backup               save settings and data to ./backups
+  ./manage.sh set-password         set or reset the login password
+  ./manage.sh auth on|off          switch the password login on or off
+  ./manage.sh pair-code            helper mode: show a new one-time pairing code
+  ./manage.sh unpair               helper mode: forget every server it was paired with
+  ./manage.sh uninstall [--purge]  stop and remove the containers (--purge: settings, data,
+                                   backups and images too)
+EOF
+}
 
 cd "$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 [[ -f compose.yml ]] || { echo "Error: compose.yml is not next to this script." >&2; exit 1; }
@@ -22,6 +44,7 @@ step() { printf '==> %s\n' "$*"; }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 compose() { docker compose -f compose.yml "$@"; }
 
+case ${1:-help} in help | --help | -h) usage; exit 0 ;; esac
 command -v docker >/dev/null 2>&1 || die "Docker is not installed."
 docker compose version >/dev/null 2>&1 || die "The Docker Compose plugin is not installed."
 
@@ -56,15 +79,20 @@ make_backup() { # make_backup IMAGE LABEL -> prints the file name
   local file paths="" p
   file="backups/controlarr-$2-$(date +%Y%m%d-%H%M%S).tar.gz"
   for p in data helper-data .env; do [[ -e $p ]] && paths="$paths $p"; done
-  [[ -n $paths ]] || die "Nothing to save: there is no data folder here yet."
-  in_image "$1" "mkdir -p backups && chmod 700 backups && umask 077 && tar -czpf '$file' $paths && chown -R $(id -u):$(id -g) backups"
+  [[ -n $paths ]] || return 1
+  # The archive is read back once, so a copy that was cut short (a full disk) is never trusted.
+  if ! in_image "$1" "mkdir -p backups && chmod 700 backups && umask 077 && tar -czpf '$file' $paths && tar -tzf '$file' >/dev/null && chown -R $(id -u):$(id -g) backups" >&2; then
+    in_image "$1" "rm -f '$file'" >/dev/null 2>&1 || true
+    return 1
+  fi
   # shellcheck disable=SC2012
   ls -1t backups/controlarr-*.tar.gz 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r rm -f
   echo "$file"
 }
 
 restore_backup() { # restore_backup IMAGE FILE
-  in_image "$1" "rm -rf data helper-data && tar -xzpf '$2'"
+  # Nothing is deleted unless the saved copy can be read to the end.
+  in_image "$1" "tar -tzf '$2' >/dev/null && rm -rf data helper-data && tar -xzpf '$2'"
 }
 
 running_version() { docker exec "$(container_of "$1")" controlarr version 2>/dev/null || echo unknown; }
@@ -100,7 +128,7 @@ cmd_update() {
     docker image inspect "$(image_ref "$target")" >/dev/null 2>&1 || die "Could not download $(image_ref "$target"). Nothing was changed."
     say "    could not download it; using the copy already on this machine"
   fi
-  if [[ $(docker image inspect --format '{{.Id}}' "$(image_ref "$target")") == "$old_image" && $old_pin == "$target" ]]; then
+  if [[ $(docker image inspect --format '{{.Id}}' "$(image_ref "$target")") == "$old_image" && ${old_pin:-latest} == "$target" ]]; then
     say "ControlARR is already on $old_version."
     return 0
   fi
@@ -108,7 +136,11 @@ cmd_update() {
   step "Stopping ControlARR $old_version and saving settings and data"
   # shellcheck disable=SC2086
   compose stop $svcs >/dev/null 2>&1
-  backup=$(make_backup "$old_image" "$old_version")
+  if ! backup=$(make_backup "$old_image" "$old_version"); then
+    # shellcheck disable=SC2086
+    compose start $svcs >/dev/null 2>&1 || true
+    die "Could not save settings and data to $PWD/backups (is the disk full?). Nothing was changed; ControlARR $old_version was started again."
+  fi
   say "    $backup"
   # Keep a name for the image that works now, so going back does not depend on a download.
   docker tag "$old_image" "$(image_ref previous)"
@@ -120,7 +152,8 @@ cmd_update() {
   compose up -d $svcs >/dev/null 2>&1 || ok=0
   [[ $ok == 1 ]] && { wait_healthy || ok=0; }
   new_version=$(running_version "$first")
-  if [[ $ok == 1 && $target != latest && $new_version != "$target" ]]; then ok=0; fi
+  # A full version number must be the one that is now running (a tag such as "0.6" need not match).
+  if [[ $ok == 1 && $target =~ ^[0-9]+\.[0-9]+\.[0-9]+ && $new_version != "$target" ]]; then ok=0; fi
 
   if [[ $ok == 1 ]]; then
     say
@@ -131,7 +164,7 @@ cmd_update() {
   say "Warning: the new version did not start. Going back to $old_version." >&2
   # shellcheck disable=SC2086
   compose stop $svcs >/dev/null 2>&1 || true
-  restore_backup "$old_image" "$backup"
+  restore_backup "$old_image" "$backup" || say "Warning: the saved copy $backup could not be read, so settings and data were left as they are." >&2
   # The saved .env is back. If it followed "latest", that name may now mean the broken image.
   if [[ -z $old_pin || $old_pin == latest ]]; then env_set CONTROLARR_VERSION previous; fi
   # shellcheck disable=SC2086
@@ -154,14 +187,16 @@ cmd_uninstall() {
     esac
   done
   if [[ $yes == 0 ]]; then
-    if [[ $purge == 1 ]]; then say "This removes the ControlARR containers, images, data and backups in $PWD."
+    if [[ $purge == 1 ]]; then say "This removes the ControlARR containers and images, and the settings (.env), data and backups in $PWD."
     else say "This removes the ControlARR containers. The data and backup folders in $PWD are kept."
     fi
     read -r -p "Continue? [y/N] " reply || true
     [[ ${reply,,} == y* ]] || die "Cancelled."
   fi
   image=$(docker inspect --format '{{.Image}}' "$(container_of "$(services | awk '{print $1}')")" 2>/dev/null || true)
-  compose --profile helper down --remove-orphans
+  # Only ControlARR's own two containers, whatever else the Compose file or the folder holds.
+  compose --profile helper rm --stop --force controlarr helper
+  docker network rm controlarr_default >/dev/null 2>&1 || true
   if [[ $purge == 1 ]]; then
     # The folders belong to users inside the containers, so a container deletes them. When the
     # containers were already removed, any ControlARR image that is still here will do.
@@ -200,7 +235,8 @@ case $cmd in
   update) cmd_update "$@" ;;
   backup)
     image=$(docker inspect --format '{{.Image}}' "$(container_of "$(services | awk '{print $1}')")" 2>/dev/null) || die "ControlARR is not running here."
-    say "Saved to $PWD/$(make_backup "$image" "$(running_version "$(services | awk '{print $1}')")")"
+    saved=$(make_backup "$image" "$(running_version "$(services | awk '{print $1}')")") || die "Could not save settings and data to $PWD/backups (no data yet, or the disk is full)."
+    say "Saved to $PWD/$saved"
     ;;
   set-password | auth)
     flags=-i
@@ -212,7 +248,7 @@ case $cmd in
   version) running_version "$(services | awk '{print $1}')" ;;
   uninstall) cmd_uninstall "$@" ;;
   *)
-    sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+    usage
     [[ $cmd == help || $cmd == --help || $cmd == -h ]] || exit 2
     ;;
 esac

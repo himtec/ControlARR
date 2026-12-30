@@ -9,6 +9,7 @@
 #   --tarball FILE         install from a release file you already downloaded
 #   --port N               port (8455 for the server, 8456 for the helper)
 #   --networks LIST        networks that may open the web app, e.g. 192.168.1.0/24
+#   --hosts LIST           host names you type in the browser besides the IP address
 #   --password-file FILE   read the login password from a file instead of asking
 #   --allow-ip ADDRESS     helper: only accept calls from this address
 #   --protect NAMES        helper: containers that must never be restarted
@@ -24,22 +25,51 @@ RELEASE_URL=${CONTROLARR_RELEASE_URL:-https://github.com/himtec/ControlARR/relea
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 has() { command -v "$1" >/dev/null 2>&1; }
 
-[[ $EUID -eq 0 ]] || die "Run this as root (sudo bash install.sh)."
-[[ -d /run/systemd/system ]] || die "This installer needs systemd. On other systems use the Docker image."
+usage() {
+  cat <<'EOF'
+ControlARR installer for Linux with systemd, without Docker.
+
+  sudo bash install.sh                 the ControlARR server (web app on port 8455)
+  sudo bash install.sh helper          only the helper, on a machine that runs your Docker containers
+
+Options:
+  --version X.Y.Z        install this release instead of the latest
+  --tarball FILE         install from a release file you already downloaded
+  --port N               port (8455 for the server, 8456 for the helper)
+  --networks LIST        networks that may open the web app, e.g. 192.168.1.0/24
+  --hosts LIST           host names you type in the browser besides the IP address
+  --password-file FILE   read the login password from a file instead of asking
+  --allow-ip ADDRESS     helper: only accept calls from this address
+  --protect NAMES        helper: containers that must never be restarted
+  --yes                  do not ask; use the defaults and the options given
+
+It installs the program in /opt/controlarr, settings in /etc/controlarr and data in
+/var/lib/controlarr, creates a limited user "controlarr" for the server, and starts a
+systemd service. Afterwards the `controlarr` command updates or removes it.
+EOF
+}
+
+# Everything runs inside main, called on the last line. That way bash has read the whole
+# script before any of it runs, also when it is piped in (curl ... | sudo bash).
+main() {
 
 tarball="" version="" yes=0 pass=()
 while [[ $# -gt 0 ]]; do
+  case $1 in --tarball | --version | --port | --networks | --hosts | --password-file | --allow-ip | --protect) [[ $# -ge 2 ]] || die "$1 needs a value (see --help)." ;; esac
   case $1 in
     --tarball) tarball=$2; shift ;;
     --version) version=$2; shift ;;
     --yes | -y) yes=1; pass+=("$1") ;;
     --port | --networks | --hosts | --password-file | --allow-ip | --protect) pass+=("$1" "$2"); shift ;;
     server | helper) pass+=("$1") ;;
-    -h | --help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) usage; exit 0 ;;
     *) die "Unknown option: $1 (see --help)" ;;
   esac
   shift
 done
+
+[[ $EUID -eq 0 ]] || die "Run this as root (sudo bash install.sh)."
+[[ -d /run/systemd/system ]] || die "This installer needs systemd. On other systems use the Docker image."
 
 # Piped from curl: the questions must still come from the keyboard.
 if [[ $yes == 0 && ! -t 0 ]]; then
@@ -61,7 +91,7 @@ if [[ ${#missing[@]} -gt 0 ]]; then
   fi
 fi
 
-here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+here=$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" && pwd)
 if [[ -z $tarball && -z $version && -f $here/controlarr.mjs && -x $here/bin/controlarr ]]; then
   # Run from inside an unpacked release.
   exec "$here/bin/controlarr" _install --from "$here" "${pass[@]}"
@@ -82,7 +112,13 @@ fi
 [[ -f $tarball ]] || die "No such file: $tarball"
 if [[ -f $tarball.sha256 ]]; then
   [[ $(awk '{print $1; exit}' "$tarball.sha256") == "$(sha256sum "$tarball" | awk '{print $1}')" ]] || die "The download does not match its checksum."
+else
+  echo "Warning: $tarball.sha256 is not there, so the file could not be checked against its checksum." >&2
 fi
 tar -xzf "$tarball" -C "$work"
 [[ -x $work/controlarr/bin/controlarr ]] || die "That file is not a ControlARR release."
 "$work/controlarr/bin/controlarr" _install --from "$work/controlarr" "${pass[@]}"
+}
+
+# One line on purpose: bash must have read "exit" before main switches its input to the terminal.
+main "$@"; exit

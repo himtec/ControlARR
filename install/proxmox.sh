@@ -36,6 +36,16 @@ step() { printf '==> %s\n' "$*"; }
 warn() { printf 'Warning: %s\n' "$*" >&2; }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
+# Stops unless FILE matches the checksum in FILE.sha256 (warns when that file is missing).
+verify_tarball() { # verify_tarball FILE
+  if [[ -f $1.sha256 ]]; then
+    [[ $(awk '{print $1; exit}' "$1.sha256") == "$(sha256sum "$1" | awk '{print $1}')" ]] || die "$1 does not match its checksum. Nothing was changed."
+  else
+    warn "$1.sha256 is not there, so the file could not be checked against its checksum."
+  fi
+}
+
+case ${1:-} in -h | --help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
 command -v pct >/dev/null 2>&1 || die "Run this on the Proxmox VE host (pct was not found)."
 [[ $EUID -eq 0 ]] || die "Run this as root."
 
@@ -51,11 +61,14 @@ if [[ ${1:-} == update ]]; then
   pct exec "$ctid" -- test -d /opt/controlarr/releases && native=1
   args=()
   while [[ $# -gt 0 ]]; do
+    case $1 in --tarball | --image-archive | --version) [[ $# -ge 2 ]] || die "$1 needs a value." ;; esac
     case $1 in
       --tarball)
         [[ $native == 1 ]] || die "--tarball is for an install without Docker. With Docker use --image-archive and --version."
         [[ -f $2 ]] || die "No such file: $2"
+        verify_tarball "$2"
         pct push "$ctid" "$2" /root/controlarr-update.tar.gz
+        if [[ -f $2.sha256 ]]; then pct push "$ctid" "$2.sha256" /root/controlarr-update.tar.gz.sha256; fi
         args+=(--tarball /root/controlarr-update.tar.gz)
         shift
         ;;
@@ -81,7 +94,7 @@ if [[ ${1:-} == update ]]; then
   done
   rc=0
   pct exec "$ctid" -- env LC_ALL=C LANG=C /usr/local/bin/controlarr update "${args[@]}" || rc=$?
-  pct exec "$ctid" -- rm -f /root/controlarr-update.tar.gz
+  pct exec "$ctid" -- rm -f /root/controlarr-update.tar.gz /root/controlarr-update.tar.gz.sha256
   exit $rc
 fi
 
@@ -90,6 +103,7 @@ fi
 MODE="" CTID="" HOSTNAME_="" IPCIDR="" GW="" BRIDGE="" STORAGE="" DISK="" MEM="" NETS="" NETS_SET=0
 PASSWORD_FILE="" VERSION="" TARBALL="" IMAGE_ARCHIVE="" YES=0 DRY=0
 while [[ $# -gt 0 ]]; do
+  case $1 in --ctid | --hostname | --ip | --gateway | --bridge | --storage | --disk | --memory | --networks | --password-file | --version | --tarball | --image-archive) [[ $# -ge 2 ]] || die "$1 needs a value (see --help)." ;; esac
   case $1 in
     --no-docker) MODE=native ;;
     --docker) MODE=docker ;;
@@ -108,12 +122,12 @@ while [[ $# -gt 0 ]]; do
     --image-archive) IMAGE_ARCHIVE=$2; shift ;;
     --yes | -y) YES=1 ;;
     --dry-run) DRY=1 ;;
-    -h | --help) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "Unknown option: $1 (see --help)" ;;
   esac
   shift
 done
 [[ -z $TARBALL || -f $TARBALL ]] || die "No such file: $TARBALL"
+[[ -z $TARBALL ]] || verify_tarball "$TARBALL"
 [[ -z $IMAGE_ARCHIVE || -f $IMAGE_ARCHIVE ]] || die "No such file: $IMAGE_ARCHIVE"
 [[ -z $PASSWORD_FILE || -f $PASSWORD_FILE ]] || die "No such file: $PASSWORD_FILE"
 
@@ -123,9 +137,6 @@ ask() { # ask VAR "Question" "default"; keeps a value given as an option
   if [[ $YES == 1 ]]; then printf -v "$1" '%s' "$3"; return; fi
   read -r -p "$2 [$3]: " reply || true
   printf -v "$1" '%s' "${reply:-$3}"
-}
-run() {
-  if [[ $DRY == 1 ]]; then printf '  would run:'; printf ' %q' "$@"; echo; else "$@"; fi
 }
 
 # ---------------------------------------------------------------- what this host has
@@ -168,6 +179,7 @@ ask CTID "Container ID" "$(pvesh get /cluster/nextid 2>/dev/null || echo 100)"
 [[ $CTID =~ ^[0-9]+$ ]] || die "The container ID must be a number."
 if pct status "$CTID" >/dev/null 2>&1 || qm status "$CTID" >/dev/null 2>&1; then die "ID $CTID is already in use."; fi
 ask HOSTNAME_ "Name of the container" "controlarr"
+[[ $HOSTNAME_ =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || die "The container name may only contain letters, digits and dashes."
 ask BRIDGE "Network bridge" "$(default_bridge)"
 [[ -d /sys/class/net/$BRIDGE ]] || die "There is no network bridge named $BRIDGE on this host."
 LAN=$(bridge_network "$BRIDGE")
@@ -184,13 +196,18 @@ fi
 if [[ $NETS_SET == 0 ]]; then
   if [[ $YES == 1 ]]; then NETS=$LAN
   else
-    say "Which networks may open ControlARR? Comma separated. Empty allows every private address range."
+    say "Which networks may open ControlARR? Comma separated. Type \"any\" to allow every private address range."
     [[ -n $LAN ]] && say "This host's network on $BRIDGE is $LAN."
     reply=""
-    read -r -p "Allowed networks [${LAN}]: " reply || true
+    read -r -p "Allowed networks [${LAN:-any}]: " reply || true
     NETS=${reply:-$LAN}
   fi
 fi
+NETS=${NETS//[[:space:]]/}
+[[ ${NETS,,} == any ]] && NETS=""
+[[ $NETS =~ ^[0-9A-Fa-f:./,]*$ ]] || die "Allowed networks must look like 192.168.1.0/24,10.0.0.0/8, not \"$NETS\"."
+[[ $DISK =~ ^[0-9]+$ && $MEM =~ ^[0-9]+$ ]] || die "Disk size and memory must be whole numbers."
+[[ -z $VERSION || $VERSION =~ ^[0-9A-Za-z][0-9A-Za-z.+-]*$ ]] || die "That is not a version number: $VERSION"
 
 PWFILE=""
 CREATED=0
@@ -198,6 +215,8 @@ FINISHED=0
 cleanup() {
   [[ -n $PWFILE ]] && rm -f "$PWFILE"
   if [[ $CREATED == 1 && $FINISHED == 0 ]]; then
+    # The password must not stay behind in a half-finished container.
+    pct exec "$CTID" -- rm -f /root/.controlarr-password >/dev/null 2>&1 || true
     warn "the install did not finish. Container $CTID was created and is left as it is, so you can look at what went wrong."
     say "  Look inside: pct enter $CTID" >&2
     say "  Remove it:   pct stop $CTID; pct destroy $CTID --purge" >&2
@@ -208,10 +227,10 @@ trap cleanup EXIT
 if [[ -z $PASSWORD_FILE && $YES == 0 && $DRY == 0 ]]; then
   say "Choose the password for signing in to ControlARR (at least 8 characters)."
   while :; do
-    read -r -s -p "Password: " p1 || true
+    read -r -s -p "Password: " p1 || die "No terminal to ask for the password. Use --password-file, or --yes to set it later."
     echo
     if [[ ${#p1} -lt 8 ]]; then say "Too short."; continue; fi
-    read -r -s -p "Repeat it: " p2 || true
+    read -r -s -p "Repeat it: " p2 || die "No terminal to ask for the password. Use --password-file, or --yes to set it later."
     echo
     [[ $p1 == "$p2" ]] && break
     say "The two entries are different. Try again."
@@ -227,13 +246,9 @@ fi
 TPL_STORAGE=$(storage_for vztmpl)
 [[ -n $TPL_STORAGE ]] || die "No storage that can hold container templates was found."
 TEMPLATE=$(pveam list "$TPL_STORAGE" 2>/dev/null | awk '/debian-1[23]-standard/ {print $1}' | sort -V | tail -n1 || true)
-TEMPLATE_DOWNLOAD=""
-if [[ -z $TEMPLATE ]]; then
-  pveam update >/dev/null 2>&1 || true
-  TEMPLATE_DOWNLOAD=$(pveam available --section system 2>/dev/null | awk '/debian-1[23]-standard/ {print $2}' | sort -V | tail -n1)
-  [[ -n $TEMPLATE_DOWNLOAD ]] || die "No Debian 12 or 13 container template is available."
-  TEMPLATE="$TPL_STORAGE:vztmpl/$TEMPLATE_DOWNLOAD"
-fi
+# Nothing is downloaded, not even the list of templates, before you have confirmed.
+TEMPLATE_NEEDED=0
+[[ -n $TEMPLATE ]] || TEMPLATE_NEEDED=1
 
 NET="name=eth0,bridge=$BRIDGE,ip=$IPCIDR"
 [[ -n $GW ]] && NET="$NET,gw=$GW"
@@ -245,7 +260,9 @@ FEATURES="nesting=1"
 say
 say "This will be created:"
 say "  Container     $CTID \"$HOSTNAME_\", unprivileged, starts at boot"
-say "  System        $TEMPLATE${TEMPLATE_DOWNLOAD:+ (will be downloaded)}"
+if [[ $TEMPLATE_NEEDED == 1 ]]; then say "  System        the newest Debian 13 or 12 template (will be downloaded to $TPL_STORAGE)"
+else say "  System        $TEMPLATE"
+fi
 say "  Size          $MEM MB memory, $DISK GB disk on $STORAGE, 1 CPU core"
 say "  Network       $BRIDGE, address $IPCIDR${GW:+, gateway $GW}"
 say "  Features      $FEATURES"
@@ -268,9 +285,13 @@ fi
 
 # ---------------------------------------------------------------- create
 
-if [[ -n $TEMPLATE_DOWNLOAD ]]; then
+if [[ $TEMPLATE_NEEDED == 1 ]]; then
   step "Downloading the container template"
+  pveam update >/dev/null 2>&1 || true
+  TEMPLATE_DOWNLOAD=$(pveam available --section system 2>/dev/null | awk '/debian-1[23]-standard/ {print $2}' | sort -V | tail -n1)
+  [[ -n $TEMPLATE_DOWNLOAD ]] || die "No Debian 12 or 13 container template is available."
   pveam download "$TPL_STORAGE" "$TEMPLATE_DOWNLOAD" >/dev/null
+  TEMPLATE="$TPL_STORAGE:vztmpl/$TEMPLATE_DOWNLOAD"
 fi
 step "Creating container $CTID"
 pct create "$CTID" "$TEMPLATE" \
@@ -316,7 +337,9 @@ if [[ $MODE == native ]]; then
   fi
 else
   step "Installing Docker"
-  inside sh -c 'curl -fsSL https://get.docker.com | sh >/dev/null 2>&1'
+  # Downloaded first and run second, so a failed download cannot pass for a finished install.
+  inside sh -c 'curl -fsSL -o /root/get-docker.sh https://get.docker.com && sh /root/get-docker.sh >/dev/null 2>&1; rc=$?; rm -f /root/get-docker.sh; exit $rc' || die "Docker could not be installed in container $CTID."
+  inside docker compose version >/dev/null 2>&1 || die "Docker was installed in container $CTID, but its Compose plugin does not work."
   inside mkdir -p /opt/controlarr
   # The two files are next to this script when it came from a release download, and in
   # ../docker in a copy of the source. Otherwise they are downloaded.

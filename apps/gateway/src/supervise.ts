@@ -13,10 +13,13 @@ import { spawn, type ChildProcess } from 'node:child_process';
  * If the web process ends, the container ends (Docker restarts it). If the helper ends it is
  * started again, and the web part simply reports container control as unavailable meanwhile.
  */
+/** Used for the web user when 1000 would collide with the owner or group of the Docker socket. */
+const OTHER_ID = 10455;
+
 export function supervise() {
   const script = process.argv[1];
-  const uid = Number(process.env.CONTROLARR_UID ?? 1000);
-  const gid = Number(process.env.CONTROLARR_GID ?? 1000);
+  let uid = Number(process.env.CONTROLARR_UID || 1000);
+  let gid = Number(process.env.CONTROLARR_GID || 1000);
   const dockerSocket = process.env.CONTROLARR_HELPER_DOCKER_SOCKET ?? process.env.DOCKER_SOCKET ?? '/var/run/docker.sock';
   const helperSocket = process.env.CONTROLARR_HELPER_SOCKET ?? '/run/controlarr/helper.sock';
   const root = process.getuid?.() === 0;
@@ -47,6 +50,19 @@ export function supervise() {
       setTimeout(startHelper, delay).unref();
     });
   };
+
+  // The web user must be neither the owner nor in the group of the Docker socket, or it could
+  // open the socket itself. On some hosts the docker group happens to have the same number.
+  if (root) {
+    try {
+      const st = fs.statSync(dockerSocket);
+      if (st.uid === uid) uid = OTHER_ID;
+      if (st.gid === gid) gid = OTHER_ID;
+      if (st.mode & 0o006) console.error(`Warning: ${dockerSocket} can be opened by every user on the host, so the web part is not kept away from Docker. Fix its permissions on the host (660).`);
+    } catch {
+      /* no socket mounted */
+    }
+  }
 
   // Docker creates a missing bind-mounted data folder as root; the web part runs as a limited user.
   const dataDir = path.resolve(process.env.CONTROLARR_DATA ?? '/data');

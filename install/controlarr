@@ -40,6 +40,22 @@ has() { command -v "$1" >/dev/null 2>&1; }
 server_installed() { [[ -f $ETC/controlarr.env ]]; }
 helper_installed() { [[ -f $ETC/helper.env ]]; }
 current_version() { cat "$PREFIX/current/VERSION" 2>/dev/null || echo none; }
+# A version becomes a folder name, so it must be a plain one.
+valid_version() { [[ $1 =~ ^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$ ]]; }
+
+# Reads KEY=VALUE lines the way systemd does. The file is never run as a shell script, so a
+# value with a space or another special character cannot break or change a command.
+load_env() { # load_env FILE
+  local line key value
+  [[ -r $1 ]] || die "Cannot read $1. Run this with sudo."
+  while IFS= read -r line || [[ -n $line ]]; do
+    [[ $line =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
+    key=${BASH_REMATCH[1]}
+    value=${BASH_REMATCH[2]%$'\r'}
+    if [[ $value =~ ^\"(.*)\"$ || $value =~ ^\'(.*)\'$ ]]; then value=${BASH_REMATCH[1]}; fi
+    export "$key=$value"
+  done < "$1"
+}
 
 # ---------------------------------------------------------------- downloads
 
@@ -67,9 +83,12 @@ fetch_release() { # fetch_release DIR TARBALL VERSION
     want=$(awk '{print $1; exit}' "$tarball.sha256")
     got=$(sha256sum "$tarball" | awk '{print $1}')
     [[ $want == "$got" ]] || die "The download does not match its checksum. Nothing was changed."
+  else
+    warn "$tarball.sha256 is not there, so the file could not be checked against its checksum."
   fi
   tar -xzf "$tarball" -C "$dir"
   [[ -f $dir/controlarr/controlarr.mjs && -f $dir/controlarr/VERSION ]] || die "That file is not a ControlARR release."
+  valid_version "$(cat "$dir/controlarr/VERSION")" || die "That file has no usable version number."
 }
 
 # ---------------------------------------------------------------- Node.js
@@ -242,7 +261,10 @@ make_backup() { # make_backup LABEL
   [[ -d $ETC ]] && paths+=("${ETC#/}")
   [[ -d $DATA ]] && paths+=("${DATA#/}")
   [[ -d $HELPER_DATA ]] && paths+=("${HELPER_DATA#/}")
-  (umask 077 && tar -czpf "$file" -C / "${paths[@]}")
+  if ! (umask 077 && tar -czpf "$file" -C / "${paths[@]}") || ! tar -tzf "$file" >/dev/null 2>&1; then
+    rm -f "$file"
+    return 1
+  fi
   # Keep the newest few.
   ls -1t "$BACKUPS"/controlarr-*.tar.gz 2>/dev/null | tail -n +$((KEEP_BACKUPS + 1)) | xargs -r rm -f
   echo "$file"
@@ -250,6 +272,8 @@ make_backup() { # make_backup LABEL
 
 restore_backup() { # restore_backup FILE
   local d
+  # Nothing is deleted unless the saved copy can be read to the end.
+  tar -tzf "$1" >/dev/null 2>&1 || return 1
   for d in "$DATA" "$HELPER_DATA" "$ETC"; do
     [[ -d $d ]] && find "$d" -mindepth 1 -delete
   done
@@ -286,15 +310,12 @@ run_as_service_user() {
 server_cli() { # runs the program with the server's settings, as the limited user
   local node
   node=$(cat "$PREFIX/node-path")
+  [[ $EUID -eq 0 || $(id -un) == "$SVC_USER" ]] || die "Run this with sudo."
   (
-    set -a
-    # shellcheck disable=SC1091
-    . "$ETC/controlarr.env"
-    set +a
+    load_env "$ETC/controlarr.env"
     export CONTROLARR_DATA=$DATA NODE_ENV=production
     if [[ $EUID -eq 0 ]]; then run_as_service_user "$node" "$PREFIX/current/controlarr.mjs" "$@"
-    elif [[ $(id -un) == "$SVC_USER" ]]; then "$node" "$PREFIX/current/controlarr.mjs" "$@"
-    else die "Run this with sudo."
+    else "$node" "$PREFIX/current/controlarr.mjs" "$@"
     fi
   )
 }
@@ -304,10 +325,7 @@ helper_cli() {
   local node
   node=$(cat "$PREFIX/node-path")
   (
-    set -a
-    # shellcheck disable=SC1091
-    . "$ETC/helper.env"
-    set +a
+    load_env "$ETC/helper.env"
     export CONTROLARR_HELPER_STATE=$HELPER_DATA NODE_ENV=production
     "$node" "$PREFIX/current/controlarr.mjs" helper "$@"
   )
@@ -318,6 +336,7 @@ cmd_install() {
   local mode=server from="" port="" networks="" hosts="" password_file="" allow_ip="" protect=""
   YES=0
   while [[ $# -gt 0 ]]; do
+    case $1 in --from | --port | --networks | --hosts | --password-file | --allow-ip | --protect) [[ $# -ge 2 ]] || die "$1 needs a value." ;; esac
     case $1 in
       server | helper) mode=$1 ;;
       --from) from=$2; shift ;;
@@ -339,6 +358,8 @@ cmd_install() {
 
   local version first=1
   version=$(cat "$from/VERSION")
+  valid_version "$version" || die "That release has no usable version number."
+  [[ -z $password_file || -r $password_file ]] || die "Cannot read the password file: $password_file"
   if [[ $mode == server ]] && server_installed; then first=0; fi
   if [[ $mode == helper ]] && helper_installed; then first=0; fi
 
@@ -354,16 +375,33 @@ cmd_install() {
     ask port "Port for the web app" "${port:-8455}"
     if [[ $YES != 1 ]]; then
       say "Which networks may open ControlARR? Comma separated, for example 192.168.1.0/24."
-      say "Leave empty to allow every private address range."
+      say "Type \"any\" to allow every private address range."
     fi
-    ask networks "Allowed networks" "${networks:-$detected}"
-    [[ -n $password_file ]] || read_new_password
+    ask networks "Allowed networks" "${networks:-${detected:-any}}"
   elif [[ $first == 1 ]]; then
     say "ControlARR $version: helper install (container control for a ControlARR server on another machine)"
     ask port "Port for the helper" "${port:-8456}"
     [[ $YES == 1 ]] || say "The helper can refuse every address except your ControlARR server."
     ask allow_ip "Address of the ControlARR server (empty = any address with a valid pairing)" "$allow_ip"
     ask protect "Containers the helper must never restart, comma separated (empty = none)" "$protect"
+  fi
+  # A server that has no password yet (a first install, or one that stopped half way) needs one.
+  local needs_password=0
+  if [[ $mode == server ]] && ! password_exists; then
+    needs_password=1
+    [[ -n $password_file ]] || read_new_password
+  fi
+
+  # Lists are stored without spaces; anything else in an answer is a typing mistake.
+  port=${port//[[:space:]]/} networks=${networks//[[:space:]]/} hosts=${hosts//[[:space:]]/}
+  allow_ip=${allow_ip//[[:space:]]/} protect=${protect//[[:space:]]/}
+  [[ ${networks,,} == any ]] && networks=""
+  if [[ $first == 1 ]]; then
+    [[ $port =~ ^[0-9]{1,5}$ && $port -ge 1 && $port -le 65535 ]] || die "The port must be a number from 1 to 65535, not \"$port\"."
+    [[ $networks =~ ^[0-9A-Fa-f:./,]*$ ]] || die "Allowed networks must look like 192.168.1.0/24,10.0.0.0/8, not \"$networks\"."
+    [[ $hosts =~ ^[A-Za-z0-9._,-]*$ ]] || die "Host names may only contain letters, digits, dots and dashes, not \"$hosts\"."
+    [[ $allow_ip =~ ^[0-9A-Fa-f:./,]*$ ]] || die "The server address must be an IP address, not \"$allow_ip\"."
+    [[ $protect =~ ^[A-Za-z0-9._,-]*$ ]] || die "Container names may only contain letters, digits, dots, dashes and underscores, not \"$protect\"."
   fi
 
   step "Installing the program in $PREFIX/releases/$version"
@@ -436,7 +474,7 @@ EOF
 
   write_units "$node"
 
-  if [[ $mode == server && $first == 1 ]]; then
+  if [[ $needs_password == 1 ]]; then
     if [[ -n $password_file ]]; then
       server_cli set-password < "$password_file" >/dev/null
     elif [[ -n ${NEW_PASSWORD:-} ]]; then
@@ -476,15 +514,21 @@ EOF
   fi
 }
 
+# True when the server already has a login password, or one is waiting to be applied.
+password_exists() {
+  [[ -f $DATA/auth-change.json ]] && return 0
+  [[ -f $DATA/config.json ]] && grep -q '"passwordHash"' "$DATA/config.json"
+}
+
 read_new_password() {
   if [[ $YES == 1 ]]; then return; fi
   local a b
   say "Choose the password for signing in to ControlARR (at least 8 characters)."
   while :; do
-    read -r -s -p "Password: " a || true
+    read -r -s -p "Password: " a || die "No terminal to ask for the password. Use --password-file."
     echo
     if [[ ${#a} -lt 8 ]]; then say "Too short."; continue; fi
-    read -r -s -p "Repeat it: " b || true
+    read -r -s -p "Repeat it: " b || die "No terminal to ask for the password. Use --password-file."
     echo
     [[ $a == "$b" ]] && break
     say "The two entries are different. Try again."
@@ -498,6 +542,7 @@ cmd_update() {
   need_root
   local tarball="" version="" force=0
   while [[ $# -gt 0 ]]; do
+    case $1 in --tarball | --version) [[ $# -ge 2 ]] || die "$1 needs a value." ;; esac
     case $1 in
       --tarball) tarball=$2; shift ;;
       --version) version=$2; shift ;;
@@ -526,7 +571,11 @@ cmd_update() {
   # shellcheck disable=SC2046
   systemctl stop $(units)
   step "Saving settings and data"
-  backup=$(make_backup "$old")
+  if ! backup=$(make_backup "$old"); then
+    # shellcheck disable=SC2046
+    systemctl start $(units) || true
+    die "Could not save settings and data to $BACKUPS (is the disk full?). Nothing was changed; ControlARR $old was started again."
+  fi
   say "    $backup"
 
   step "Installing $new"
@@ -571,7 +620,7 @@ cmd_update() {
     mv "$prev" "$PREFIX/releases/$old"
   fi
   ln -sfn "releases/$old" "$PREFIX/current"
-  restore_backup "$backup"
+  restore_backup "$backup" || warn "The saved copy $backup could not be read, so settings and data were left as they are."
   node=$(cat "$PREFIX/node-path")
   write_units "$node"
   # shellcheck disable=SC2046
@@ -661,6 +710,7 @@ ControlARR $(current_version)
                                  first; if the new version does not start, the old one is put back.
           --version X.Y.Z        ...to a given release
           --tarball FILE         ...from a release file you downloaded
+          --force                ...even when that version is already installed
   controlarr backup              Save settings and data to $BACKUPS
   controlarr uninstall           Remove the program and keep settings and data
           --purge                ...and remove settings, data and backups as well
@@ -690,7 +740,9 @@ main() {
       ;;
     backup)
       need_root
-      say "Saved to $(make_backup "$(current_version)")"
+      local saved
+      saved=$(make_backup "$(current_version)") || die "Could not save settings and data to $BACKUPS (is the disk full?)."
+      say "Saved to $saved"
       ;;
     version | --version | -v) current_version ;;
     help | --help | -h) usage ;;
