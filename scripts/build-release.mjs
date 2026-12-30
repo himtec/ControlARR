@@ -2,7 +2,7 @@
 // Builds the release file for installs without Docker:
 //   release/controlarr.tar.gz          the program, the web app, the installer and the `controlarr` command
 //   release/controlarr.tar.gz.sha256   its checksum
-//   release/install.sh                 the installer on its own, for "curl … | sudo bash"
+//   release/install.sh                 the installer on its own
 //   release/proxmox.sh                 the Proxmox installer
 //   release/compose.yml, manage.sh, controlarr.env.example   the Docker Compose setup
 // The Docker image is built from the same two build steps (see Dockerfile).
@@ -35,7 +35,7 @@ for (const f of ['LICENSE', 'THIRD-PARTY-LICENSES.md', 'README.md', 'CHANGELOG.m
 fs.writeFileSync(path.join(stage, 'VERSION'), version + '\n');
 
 const tarball = path.join(out, 'controlarr.tar.gz');
-// Fixed owner and order, so the same sources give the same file.
+// Fixed owner and order of the entries.
 run('tar', ['--sort=name', '--owner=0', '--group=0', '--numeric-owner', '-czf', tarball, '-C', out, 'controlarr']);
 const sum = createHash('sha256').update(fs.readFileSync(tarball)).digest('hex');
 fs.writeFileSync(tarball + '.sha256', `${sum}  controlarr.tar.gz\n`);

@@ -35,7 +35,7 @@ The addresses below use `192.168.1.20` as the machine that runs the media apps. 
 | Autobrr | `http://192.168.1.20:7474` | API key (Settings → API keys) |
 | Plex | `http://192.168.1.20:32400` | X-Plex-Token |
 | Jellyfin | `http://192.168.1.20:8096` | API key (Dashboard → API Keys) |
-| Audiobookshelf | `http://192.168.1.20:13378` | API key (Settings → Users → your user) |
+| Audiobookshelf | `http://192.168.1.20:13378` | API key (Settings → API Keys; before version 2.26: Settings → Users → your user) |
 | Tautulli | `http://192.168.1.20:8181` | API key (Settings → Web Interface) |
 | Overseerr, Jellyseerr | `http://192.168.1.20:5055` | API key (Settings → General) |
 | Bazarr | `http://192.168.1.20:6767` | API key (Settings → General) |

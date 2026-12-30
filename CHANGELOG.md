@@ -12,6 +12,8 @@ The first public release.
 - **Password login**, on by default, for the browser, the Android app, its widget and its
   background checks. Wrong guesses are slowed down. The password is set and reset on the
   server with `controlarr set-password`. Settings lists the signed-in devices.
+- **A closed pass-through.** The browser can only make the calls to a service that the web app
+  itself uses. A saved key is only sent to the server it was saved for.
 - **Container control as an opt-in feature.** Off by default, and only available while the
   login is on.
 - **Pairing.** A helper on another machine is connected with a one-time code instead of a
@@ -34,7 +36,7 @@ The first public release.
 - The default for `CONTROLARR_ALLOWED_NETWORKS` is every private address range.
 - The lists of protected containers (helper and Portainer) start empty instead of containing
   built-in names.
-- The time zone for the weekly summary defaults to the system's.
+- The time zone for the weekly summary defaults to the system's (`UTC` with Docker Compose unless `TZ` is set).
 - Android: cloud backup of the app's data is off, because it now holds a session token.
 
 ### Upgrading from an earlier version

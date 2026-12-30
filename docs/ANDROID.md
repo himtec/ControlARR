@@ -13,7 +13,7 @@ Source: `apps/mobile` (Capacitor project, native code in `apps/mobile/android`) 
 
 ## Install
 
-The app is not in an app store. Build the APK yourself (see [Build it yourself](#build-it-yourself)) or take it from a build of this repository's **Android APK** workflow, then:
+The app is not in an app store. Build the APK yourself (see [Build it yourself](#build-it-yourself)), then:
 
 1. Copy the `.apk` to the phone, or download it there.
 2. Open it. The first time, Android asks you to allow **Install unknown apps** for your browser or file manager. Allow it, then install.
@@ -136,7 +136,7 @@ CI always builds a debug APK. It also builds a **signed release APK** when these
    gh secret set ANDROID_KEY_PASSWORD        # the key password (same as the store password if you didn't set one)
    ```
 
-3. Push, or run **Actions → Android APK → Run workflow**. The artifact `controlarr-release-apk` appears next to the debug one.
+3. Run **Actions → Android APK → Run workflow** and tick "Also build the signed release APK". The workflow only ever starts by hand. The artifact `controlarr-release-apk` appears next to the debug one.
 
 The version name is the app version (`APP_VERSION` in `apps/gateway/src/version.ts`) and the version code is the CI run number, so newer builds always install over older ones. Files are named `controlarr-<version>-b<run>.apk`.
 

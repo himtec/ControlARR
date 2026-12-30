@@ -2,7 +2,7 @@
 
 ControlARR is a self-hosted web app, with an Android app, for running a home media server from
 one place. It talks to the programs you already run (Sonarr, Radarr, qBittorrent, Gluetun, Plex,
-Jellyfin, Proxmox and about forty others) and puts their day-to-day controls behind one
+Jellyfin, Proxmox and more than twenty others) and puts their day-to-day controls behind one
 interface that works on a phone and on a desktop browser.
 
 It is meant for a home network. It is not a media server, a downloader or an indexer itself, and
@@ -294,10 +294,13 @@ page that explains this and nothing else.
 | Without Docker | `sudo controlarr set-password` |
 | Proxmox | `pct exec <container ID> -- /usr/local/bin/controlarr set-password` |
 
-The command asks for the new password twice without showing it. It also reads a password from
-standard input, for scripts: `echo 'new password' | sudo controlarr set-password`. With Docker
-Compose you can instead put a first password in `.env` as `CONTROLARR_INITIAL_PASSWORD`; it is
-used once, on a server that has no password, and should be removed from the file afterwards.
+The command asks for the new password twice without showing it. For scripts it also reads a
+password from standard input, for example from a file that only root can read:
+`sudo controlarr set-password < /root/controlarr-password`. (Do not put the password itself on a
+command line; it would end up in the shell history.) With Docker Compose you can instead put a
+first password in `.env` as `CONTROLARR_INITIAL_PASSWORD`; it is used once, on a server that has
+no password. Keep the file private while it holds a password (`chmod 600 .env`) and remove the
+line afterwards.
 
 **Forgot the password?** Run the same command again. It replaces the password and signs every
 device out. Nothing else is lost.
@@ -308,9 +311,11 @@ devices are signed out; the one you are using stays signed in.
 **Wrong guesses are slowed down.** The first two wrong passwords from an address are answered at
 once. After that each further wrong guess doubles the wait before the next attempt from that
 address is accepted: 1 second, 2, 4, and so on up to 5 minutes. A second counter over all
-addresses does the same after ten wrong guesses, for the case of guesses spread across many
-addresses. A correct login clears the count, and counts are forgotten after 15 quiet minutes.
-Every failed and successful sign-in is written to the activity feed.
+addresses starts after ten wrong guesses, for the case of guesses spread across many addresses.
+Its wait is never longer than 10 seconds, so one device that keeps guessing cannot lock the
+others out. Guesses are checked one at a time, so sending many at once does not get around the
+wait. A correct login clears the count for that address, and counts are forgotten after 15
+quiet minutes. Every failed and successful sign-in is written to the activity feed.
 
 **Sessions.** A browser stays signed in for 30 days after its last use, the Android app for 180
 days. Settings → Sign-in lists the signed-in devices and can sign any of them out. The browser
@@ -342,7 +347,7 @@ off by default, needs the password login, and is worth understanding before it i
 
 | Action | Detail |
 |---|---|
-| List containers | Name, image, state and health. Environment variables, which often hold passwords, are never read. |
+| List containers | Name, image, state and health. Environment variables, which often hold passwords, are not returned. The one exception is the Autoheal container, if you run one: its `AUTOHEAL_*` settings are read so that the Advisor can warn about a restart loop with Gluetun. |
 | Check the Gluetun link | Whether qBittorrent's network is the *current* Gluetun container. |
 | Restart a container | A plain restart of one container by name. Never ControlARR's own container, and never one on your protected list. |
 | Re-attach qBittorrent | Runs `docker compose up -d --force-recreate --no-deps qbittorrent` in your media stack's folder, then checks that qBittorrent is on Gluetun's network and has the same public address. For that last check it runs `wget https://api.ipify.org` inside the Gluetun and the qBittorrent container. Refused while Gluetun is not healthy. |
@@ -418,7 +423,7 @@ restarted. The container that runs the helper is always protected.
 ## Settings reference
 
 Settings are environment variables. With Docker Compose they go in `.env` next to `compose.yml`
-([`docker/.env.example`](docker/.env.example), published with each release as `controlarr.env.example`, has a commented copy of all of them); without Docker they are in
+([`docker/.env.example`](docker/.env.example), published with each release as `controlarr.env.example`, has a commented copy of them); without Docker they are in
 `/etc/controlarr/controlarr.env`. Restart ControlARR after a change.
 
 **Server**
@@ -427,15 +432,15 @@ Settings are environment variables. With Docker Compose they go in `.env` next t
 |---|---|---|
 | `CONTROLARR_PORT` | `8455` | Port of the web app. |
 | `CONTROLARR_ALLOWED_NETWORKS` | all private ranges | Networks that may connect, comma separated, in CIDR form, for example `192.168.1.0/24,100.64.0.0/10`. Empty means `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10` and their IPv6 equivalents. The machine itself (loopback) is always allowed. |
-| `CONTROLARR_ALLOWED_HOSTS` | none | Host names you type in the browser besides the IP address, for example `controlarr,controlarr.lan`. IP addresses and the machine's own host name always work. |
+| `CONTROLARR_ALLOWED_HOSTS` | none | Host names you type in the browser besides the IP address, for example `controlarr,controlarr.lan`. IP addresses always work, and so does the machine's own host name in an install without Docker. In Docker, list the name of the Docker host here. |
 | `CONTROLARR_AUTH` | unset | `off` forces the password login off, `on` forces it on, whatever is saved in Settings. Unset: on, unless turned off in Settings. |
 | `CONTROLARR_INITIAL_PASSWORD` | unset | A first password, used once on a server that has none. `CONTROLARR_INITIAL_PASSWORD_FILE` reads it from a file instead. |
 | `CONTROLARR_SECRET` | unset | The key that encrypts stored API keys. Unset: a random key is created in the data folder as `secret.key`, which is the recommended way. |
 | `CONTROLARR_DATA` | `/data` in Docker, `/var/lib/controlarr` otherwise | Where settings and data are kept. |
-| `TZ` | system time zone | Time zone for the weekly summary and for times in messages, for example `Europe/Amsterdam`. |
+| `TZ` | system time zone (`UTC` with Docker Compose) | Time zone for the weekly summary and for times in messages, for example `Europe/Amsterdam`. |
 
 Docker Compose only: `CONTROLARR_VERSION` (the image tag, `latest` by default) and
-`CONTROLARR_IMAGE` (the image name, for a mirror or a build of your own).
+`CONTROLARR_IMAGE` (the image name, for a registry mirror).
 
 **Helper**
 
@@ -564,18 +569,19 @@ expose it to the internet directly.
 | Signed out again and again in the browser | The browser is blocking or clearing cookies for the site, or the server's data folder is not writable (see the log). |
 | The Containers page is missing | Container control is off, the login is off, or no helper is connected. See Settings → Container control. |
 | Container control cannot be switched on | It needs the password login to be on and a password to be set. |
-| "The helper on this machine is not running" | The Docker socket is not mounted into the ControlARR container, or the container was not re-created after you changed `compose.yml`. Run `docker compose up -d`. |
+| "No helper is running on this machine" | The Docker socket is not mounted into the ControlARR container, or the container was not re-created after you changed `compose.yml`. Run `docker compose up -d`. |
 | Pairing says "no pairing code waiting" or "expired" | Codes last 15 minutes and work once. Make a new one with `controlarr helper pair-code` on the helper machine. |
 | Pairing or the Containers page says "Forbidden" | The helper only accepts the addresses in `CONTROLARR_HELPER_ALLOWED_IPS`. Check the address of the ControlARR server. |
 | Re-attach says the Compose file cannot be seen | Mount the folder with your media stack's Compose file into the helper's container at the same path (see setup 1, step 2). |
 | Re-attach says "Gluetun is not healthy yet" | Intended. qBittorrent is not re-created while Gluetun is still starting. Wait and try again. |
 | A service test says "login failed" or "unauthorised" | Check the key or password. qBittorrent bans an address for a while after repeated failures. |
-| "Direct access to … is disabled" | Intended. That service's own API returns passwords or keys, so ControlARR does not pass requests through to it. |
+| "ControlARR does not pass this request on to …" | Intended. The browser may only make the calls to a service that the web app itself uses; settings, backups and other places where a service hands out its own keys are closed. |
+| "The address or type changed. Enter the API key or password again" | Intended. A saved key is only ever sent to the server it was saved for, so after changing a service's address you type its key or password once more. |
 | Push events cannot be enabled | You opened ControlARR as `localhost`. Use the address that Sonarr and the others can reach it at. |
 | Proxmox: "self-signed certificate" | Edit the service and tick "Accept self-signed certificate". |
 | Telegram test fails with a timeout | The machine needs outgoing HTTPS to `api.telegram.org`. |
 | The service does not start without Docker | `controlarr logs`. A port that is already in use and a data folder that is not owned by `controlarr` are the usual causes. |
-| Phone app: "Cannot reach ControlARR" | The phone is not on a network that can reach the server, or the address changed. Change it under More → Android. |
+| Phone app: "Cannot reach ControlARR" | The phone is not on a network that can reach the server, or the address changed. Change it under More → Android app. |
 
 More per-service notes are at the end of [docs/SERVICES.md](docs/SERVICES.md).
 
@@ -618,9 +624,12 @@ The Docker image is built from the `Dockerfile` in the repository root:
 
 ControlARR is released under the [PolyForm Strict License 1.0.0](LICENSE). In short, and without
 replacing the licence text: you may use it for any non-commercial purpose, including personal
-use and use by charities, schools and public bodies. You may not distribute it or modified
-versions of it, and commercial use is not covered. The source is published so that you can read
-what you run; this is a source-available project, not an open-source one.
+use and use by charities, schools and public bodies. The licence does not allow making changes
+to it or new works based on it, or distributing it, and it does not cover commercial use. The
+source is published so that you can read what you run; this is a source-available project, not
+an open-source one.
+
+Required Notice: Copyright © 2026 himtec (https://github.com/himtec)
 
 Bug reports are welcome as issues. Because of the licence, code contributions can only be
 accepted by prior arrangement; please open an issue before writing a patch.

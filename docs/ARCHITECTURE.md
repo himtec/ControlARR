@@ -1,6 +1,6 @@
 # Architecture
 
-How ControlARR is put together, for people who want to read or change the code. For what it
+How ControlARR is put together, for people who want to read the code. For what it
 does and how to install it, see the [README](../README.md).
 
 ## Overview
@@ -49,9 +49,9 @@ that knows how to authenticate (API key header, login cookie, token) and how to 
 connection. The web app reaches a service in one of two ways:
 
 - *Pass-through*: `/api/i/<instance id>/<path>` is forwarded to the service with its credential
-  added. `passthrough-policy.ts` decides what may be forwarded: for service types whose API can
-  return secrets nothing is, and for the rest a list of paths is blocked. For the helper, only
-  its four routes are.
+  added. `passthrough-policy.ts` decides what may be forwarded. It is an allow-list: each
+  service type names the calls the web app makes, and everything else is refused. For the
+  helper, only its four routes are allowed.
 - *Normalised routes* (`features/`): the server calls the service and returns a shape the web
   app understands, the same for every download client, for example. This is how the app reaches
   the services that pass-through refuses.

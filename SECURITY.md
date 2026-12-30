@@ -48,7 +48,9 @@ The only request that skips the first two checks is `GET /api/health`.
   no password yet. There is no "set up your account" page for whoever gets to a new install
   first, and no reset link.
 - Wrong guesses are slowed down per address (two free, then 1 s, 2 s, 4 s … up to 5 minutes) and
-  across all addresses after ten. Sign-ins and wrong passwords are written to the activity feed.
+  across all addresses after ten (a wait of at most 10 seconds, so that one device cannot lock
+  the others out). Passwords are checked one at a time, so a burst of parallel guesses gains
+  nothing. Sign-ins and wrong passwords are written to the activity feed.
 - A browser session is a random 256-bit token in a cookie with `HttpOnly` and `SameSite=Strict`.
   The Android app sends its token in an `Authorization` header. The server stores only SHA-256
   hashes of tokens. Sessions end after 30 days without use (browser) or 180 days (app), when
@@ -77,10 +79,21 @@ services' credentials. Protect backups of it accordingly.
 ## Requests to your services
 
 The server forwards requests only to the addresses of services you have added; it is not a
-general proxy. For services whose own API returns secrets (download clients, Jackett, Autobrr,
-Portainer, Pi-hole, AdGuard Home, TrueNAS), nothing is forwarded directly: the web app uses
-ControlARR's own narrower routes for them. For the others, specific paths that return
-credentials (such as an *arr app's host configuration) are blocked.
+general proxy. What the browser may ask it to forward is an allow-list of the calls the web app
+makes: the API of the *arr apps except their host configuration, the torrent and transfer calls
+of qBittorrent, pictures from Plex, Jellyfin, Audiobookshelf and Tautulli, and pausing a Tdarr
+worker. Nothing else is forwarded. For every other service (the other download clients, Jackett,
+Autobrr, Portainer, Pi-hole, AdGuard Home, TrueNAS, Proxmox and the rest) the web app uses
+ControlARR's own narrower routes. A path that could be read in two ways (dot segments, encoded
+characters, backslashes) is refused before the rules are applied, and a forwarded answer is
+marked so that a browser will not run it as a page of ControlARR.
+
+Access decisions (login, the write check, which paths are open) are made on the route the
+server matched, never on the text of the URL, so writing a path in an unusual way does not
+change what is required.
+
+A saved key or password is only ever sent to the server it was saved for. Testing or saving a
+service with a different address or type requires the key to be typed again.
 
 ## Container control
 
@@ -96,8 +109,11 @@ the web server:
 - Re-creating qBittorrent runs one fixed command (`docker compose up -d --force-recreate
   --no-deps` for the qBittorrent service) and then, to compare public addresses, the fixed
   command `wget https://api.ipify.org` inside the Gluetun and the qBittorrent container.
-- The helper never restarts its own container or a container on the protected list, and never
-  returns container environment variables.
+- The helper never restarts its own container or a container on the protected list, and does
+  not return container environment variables. The one exception is the `AUTOHEAL_*` settings of
+  an Autoheal container, which the Advisor uses to warn about a restart loop with Gluetun.
+- In the Docker image the web server's user is chosen so that it is neither the owner nor in the
+  group of the mounted Docker socket.
 - On the same machine the helper listens on a Unix socket readable only by the web server's
   group: no network port, no token.
 - On another machine it listens on TCP 8456 and requires a token obtained by pairing. A pairing
