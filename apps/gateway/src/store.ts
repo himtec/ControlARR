@@ -222,9 +222,30 @@ export class Store {
     return s ? this.decrypt(s) : undefined;
   }
 
+  /**
+   * A stored key or password only ever goes to the server it was saved for. When the type or the
+   * address (scheme, host, port) of a service changes, the secrets have to be typed in again;
+   * otherwise "test" or "save" with a new address would hand the stored key to that address.
+   */
+  private checkSecretsStay(prev: Instance, input: InstanceInput) {
+    let sameOrigin = false;
+    try {
+      sameOrigin = new URL(normaliseBaseUrl(input.baseUrl)).origin === new URL(prev.baseUrl).origin;
+    } catch {
+      /* an address that does not parse is not the same server */
+    }
+    if (sameOrigin && prev.type === input.type) return;
+    const missing = (prev.apiKey && input.apiKey === undefined) || (prev.password && input.password === undefined);
+    if (missing)
+      throw Object.assign(new Error('The address or type changed. Enter the API key or password again: a saved one is only sent to the server it was saved for.'), {
+        statusCode: 400,
+      });
+  }
+
   /** Build a (possibly unsaved) instance from input, falling back to stored secrets. */
   materialise(input: InstanceInput, existingId?: string): Instance {
     const prev = existingId ? this.get(existingId) : undefined;
+    if (prev) this.checkSecretsStay(prev, input);
     const pick = (v: string | null | undefined, old?: string) => (v === undefined ? old : v || undefined);
     return {
       id: existingId ?? 'unsaved',
@@ -265,6 +286,7 @@ export class Store {
   update(id: string, input: InstanceInput): InstancePublic | undefined {
     const s = this.data.instances.find((i) => i.id === id);
     if (!s) return undefined;
+    this.checkSecretsStay(this.decrypt(s), input);
     s.type = input.type;
     s.name = input.name.trim();
     s.baseUrl = normaliseBaseUrl(input.baseUrl);

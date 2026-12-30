@@ -194,9 +194,10 @@ describe('proxy', () => {
 
   it('keeps crafted paths on the service origin', async () => {
     const before = up.seen.length;
-    await fetch(`${base}/api/i/${ids.sonarr}/%2F%2Fevil.example/x`);
-    // The request still reached the configured service (never another host).
-    expect(up.seen.length).toBe(before + 1);
+    const res = await fetch(`${base}/api/i/${ids.sonarr}/%2F%2Fevil.example/x`);
+    // Refused outright: nothing is sent anywhere.
+    expect(res.status).toBe(403);
+    expect(up.seen.length).toBe(before);
   });
 });
 

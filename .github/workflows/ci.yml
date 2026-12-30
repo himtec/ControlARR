@@ -31,7 +31,7 @@ jobs:
           node /tmp/unpacked/controlarr/controlarr.mjs version
       - name: The list of third-party licences is up to date
         run: |
-          pnpm licenses
+          pnpm run licenses
           git diff --exit-code THIRD-PARTY-LICENSES.md
 
   scripts:

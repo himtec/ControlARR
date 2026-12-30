@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { AuthStatus, SessionInfo } from '@controlarr/shared';
 import type { AppConfig } from './config';
 import type { Store, StoredSession } from './store';
+import { isApiRoute, isHookRoute, routeOf } from './guards';
 
 /**
  * Password login.
@@ -61,12 +62,15 @@ export function passwordProblem(password: unknown): string | undefined {
   return undefined;
 }
 
+export type LoginResult = { token: string; session: StoredSession } | { error: string; status: number; retryAfter?: number };
+
 // ---------------------------------------------------------------- slowing down wrong guesses
 
 /**
  * Counts wrong guesses per address and overall. The first two are free; after that each new
  * wrong guess doubles the wait before the next try (1 s, 2 s, 4 s … up to 5 minutes).
- * The overall counter catches someone who spreads guesses over many addresses.
+ * The overall counter catches someone who spreads guesses over many addresses. Its wait is
+ * short (at most 10 seconds), so one device guessing cannot lock every other device out.
  * A correct login clears the address's count; counts also fade after 15 quiet minutes.
  */
 export class GuessLimiter {
@@ -74,7 +78,7 @@ export class GuessLimiter {
 
   constructor(
     private now: () => number = Date.now,
-    private opts = { free: 2, maxWaitMs: 5 * 60_000, forgetMs: 15 * 60_000, globalFree: 10 },
+    private opts = { free: 2, maxWaitMs: 5 * 60_000, forgetMs: 15 * 60_000, globalFree: 10, globalMaxWaitMs: 10_000 },
   ) {}
 
   private get(key: string) {
@@ -92,20 +96,20 @@ export class GuessLimiter {
     return Math.max(0, (this.get(`ip:${ip}`)?.until ?? 0) - t, (this.get('all')?.until ?? 0) - t);
   }
 
-  private bump(key: string, free: number) {
+  private bump(key: string, free: number, maxWaitMs = this.opts.maxWaitMs) {
     const t = this.now();
     const e = this.get(key) ?? { count: 0, last: t, until: 0 };
     e.count += 1;
     e.last = t;
     const over = e.count - free;
-    if (over > 0) e.until = t + Math.min(this.opts.maxWaitMs, 1000 * 2 ** (over - 1));
+    if (over > 0) e.until = t + Math.min(maxWaitMs, 1000 * 2 ** Math.min(over - 1, 30));
     this.entries.set(key, e);
     if (this.entries.size > 5000) for (const k of this.entries.keys()) if (!this.get(k)) this.entries.delete(k);
   }
 
   wrong(ip: string) {
     this.bump(`ip:${ip}`, this.opts.free);
-    this.bump('all', this.opts.globalFree);
+    this.bump('all', this.opts.globalFree, this.opts.globalMaxWaitMs);
   }
 
   correct(ip: string) {
@@ -314,8 +318,8 @@ export class AuthService {
       return { session: s, imageOnly: false };
     }
     if (req.method === 'GET') {
-      const q = new URL(req.url, 'http://x').searchParams.get(IMAGE_PARAM);
-      const img = this.byImageToken(q ?? undefined);
+      // Only the literal name counts, so the passthrough strips exactly what was accepted here.
+      const img = this.byImageToken(rawQueryValue(req.url, IMAGE_PARAM));
       if (img) return { session: img, imageOnly: true };
     }
     return undefined;
@@ -323,7 +327,16 @@ export class AuthService {
 
   // ---------- actions ----------
 
-  async login(ip: string, password: string, kind: StoredSession['kind'], label: string): Promise<{ token: string; session: StoredSession } | { error: string; status: number; retryAfter?: number }> {
+  /** Logins are checked one at a time, so a burst of parallel guesses cannot get ahead of the limiter. */
+  private loginQueue: Promise<unknown> = Promise.resolve();
+
+  login(ip: string, password: string, kind: StoredSession['kind'], label: string): Promise<LoginResult> {
+    const run = this.loginQueue.then(() => this.loginNow(ip, password, kind, label));
+    this.loginQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async loginNow(ip: string, password: string, kind: StoredSession['kind'], label: string): Promise<LoginResult> {
     this.applyPendingChange();
     const hash = this.store.auth().passwordHash;
     if (!hash) return { status: 409, error: 'No password has been set yet. Set one on the server: controlarr set-password' };
@@ -402,14 +415,36 @@ export class AuthService {
 }
 
 export const IMAGE_PARAM = '_img';
+/** The one route the picture token may open. */
+export const PASSTHROUGH_ROUTE = '/api/i/:id/*';
 
 export function parseCookies(header: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};
   for (const part of (header ?? '').split(';')) {
     const i = part.indexOf('=');
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i <= 0) continue;
+    try {
+      out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    } catch {
+      /* a cookie that is not valid percent-encoding is not ours */
+    }
   }
   return out;
+}
+
+/** The query string of a request target, without the leading `?`. */
+export function rawQuery(url: string): string {
+  const i = url.indexOf('?');
+  return i < 0 ? '' : url.slice(i + 1).split('#')[0];
+}
+
+/** The value of a query parameter whose name is written literally (not percent-encoded). */
+export function rawQueryValue(url: string, name: string): string | undefined {
+  for (const kv of rawQuery(url).split('&')) {
+    const i = kv.indexOf('=');
+    if (i > 0 && kv.slice(0, i) === name) return kv.slice(i + 1);
+  }
+  return undefined;
 }
 
 function sessionCookie(token: string | null): string {
@@ -426,23 +461,22 @@ declare module 'fastify' {
   }
 }
 
-/** Paths that answer without a session. Everything else under /api needs one when the login is on. */
-function isOpen(method: string, pathname: string): boolean {
-  if (pathname === '/api/health') return true;
-  // Webhooks from Sonarr/Radarr/… carry their own secret token in the URL.
-  if (pathname.startsWith('/api/hooks/')) return true;
-  if (pathname === '/api/auth/status' && method === 'GET') return true;
-  if (pathname === '/api/auth/login' && method === 'POST') return true;
+/** Routes that answer without a session. Everything else under /api needs one when the login is on. */
+function isOpen(method: string, route: string): boolean {
+  if (route === '/api/health') return method === 'GET' || method === 'HEAD';
+  if (isHookRoute(route)) return true;
+  if (route === '/api/auth/status' && (method === 'GET' || method === 'HEAD')) return true;
+  if (route === '/api/auth/login' && method === 'POST') return true;
   return false;
 }
 
 export function registerAuth(app: FastifyInstance, auth: AuthService) {
   app.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => {
-    const pathname = req.url.split('?')[0];
-    if (!pathname.startsWith('/api/')) return; // the web app's own files: the login page has to load
+    const route = routeOf(req);
+    if (!isApiRoute(route)) return; // the web app's own files: the login page has to load
     // A password reset on the server must end existing sessions at once, not at the next login.
     auth.applyPendingChange();
-    if (isOpen(req.method, pathname)) return;
+    if (isOpen(req.method, route)) return;
     const who = auth.identify(req);
     req.session = who?.session;
     req.imageOnly = who?.imageOnly;
@@ -452,7 +486,7 @@ export function registerAuth(app: FastifyInstance, auth: AuthService) {
       return reply.code(401).send({ error: auth.passwordSet() ? 'Sign in first' : 'No password has been set yet', login: true });
     }
     // The picture token opens the service passthrough only; app.ts then checks the answer really is a picture.
-    if (who.imageOnly && !pathname.startsWith('/api/i/')) return reply.code(401).send({ error: 'Sign in first', login: true });
+    if (who.imageOnly && route !== PASSTHROUGH_ROUTE) return reply.code(401).send({ error: 'Sign in first', login: true });
   });
 
   app.get('/api/auth/status', async (req, reply) => {
@@ -460,7 +494,7 @@ export function registerAuth(app: FastifyInstance, auth: AuthService) {
     return auth.status(req);
   });
 
-  app.post('/api/auth/login', async (req, reply) => {
+  app.post('/api/auth/login', { bodyLimit: 4096 }, async (req, reply) => {
     const body = z.object({ password: z.string().max(500), client: z.enum(['browser', 'app']).default('browser'), label: z.string().max(80).optional() }).parse(req.body);
     const ip = req.socket.remoteAddress ?? 'unknown';
     const label = body.label?.trim() || deviceLabel(String(req.headers['user-agent'] ?? '')) || (body.client === 'app' ? 'Android app' : 'Browser');

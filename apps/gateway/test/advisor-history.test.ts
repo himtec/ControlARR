@@ -163,6 +163,8 @@ describe('Advisor v2: weekly digest', () => {
     expect(svc.settings()).toMatchObject({ enabled: false, weekday: 0, hour: 18 });
     await expect(svc.sendNow(NOW)).rejects.toThrow(/Telegram isn’t set up/);
     store.updateNotify({ telegramToken: 'tok', telegramChatId: '42' });
+    // The schedule follows the time zone in the Advisor settings, not the one of the machine running this test.
+    store.updateAdvisorSettings({ tz: 'Pacific/Noumea' });
     svc.update({ enabled: true });
     expect(await svc.tick(NOW)).toBe(true);
     expect(await svc.tick(NOW + 15 * 60_000)).toBe(false); // already sent today

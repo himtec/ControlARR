@@ -25,8 +25,12 @@ export function joinUrl(base: string, path: string): string {
   const b = base.replace(/\/+$/, '');
   const p = path.replace(/^\/+/, '');
   const full = new URL(`${b}/${p}`);
-  // Never let a crafted path escape the configured origin.
-  if (full.origin !== new URL(b).origin) throw new UpstreamError('Path escapes instance origin', 400);
+  // Never let a crafted path escape the configured origin, or the URL base below it
+  // (another app behind the same reverse proxy must never receive this service's key).
+  const root = new URL(b);
+  const basePath = root.pathname.replace(/\/+$/, '');
+  if (full.origin !== root.origin) throw new UpstreamError('Path escapes instance origin', 400);
+  if (basePath && full.pathname !== basePath && !full.pathname.startsWith(`${basePath}/`)) throw new UpstreamError('Path escapes instance URL base', 400);
   return full.toString();
 }
 

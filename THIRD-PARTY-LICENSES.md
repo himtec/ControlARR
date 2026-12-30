@@ -27,9 +27,9 @@ client with its Compose plugin (Apache-2.0), each under the licence it is distri
 | [@fastify/merge-json-schemas](https://github.com/fastify/merge-json-schemas#readme) | 0.2.2 | MIT |
 | [@fastify/proxy-addr](https://github.com/fastify/proxy-addr#readme) | 5.1.3 | MIT |
 | [@fastify/send](https://github.com/fastify/send#readme) | 4.2.1 | MIT |
-| [@fastify/static](https://github.com/fastify/fastify-static) | 8.3.0 | MIT |
+| [@fastify/static](https://github.com/fastify/fastify-static) | 11.0.0 | MIT |
 | [@fontsource-variable/inter](https://fontsource.org/fonts/inter) | 5.3.2 | OFL-1.1 |
-| [@isaacs/cliui](https://github.com/isaacs/cliui#readme) | 9.0.0 | BlueOak-1.0.0 |
+| [@isaacs/nonrecursive-glob-match](https://github.com/isaacs/nonrecursive-glob-match#readme) | 1.1.14 | BlueOak-1.0.0 |
 | [@lukeed/ms](https://github.com/lukeed/ms#readme) | 2.0.2 | MIT |
 | [@pinojs/redact](https://github.com/pinojs/redact#readme) | 0.4.0 | MIT |
 | [@tanstack/query-core](https://tanstack.com/query) | 5.108.7 | MIT |
@@ -44,12 +44,11 @@ client with its Compose plugin (Apache-2.0), each under the licence it is distri
 | [atomic-sleep](https://github.com/davidmarkclements/atomic-sleep#readme) | 1.0.0 | MIT |
 | [avvio](https://github.com/fastify/avvio#readme) | 9.3.1 | MIT |
 | [balanced-match](https://github.com/juliangruber/balanced-match#readme) | 4.0.4 | MIT |
-| [brace-expansion](https://github.com/juliangruber/brace-expansion#readme) | 5.1.4 | MIT |
+| [brace-expansion](https://github.com/juliangruber/brace-expansion#readme) | 5.1.6 | MIT |
 | [clsx](https://github.com/lukeed/clsx#readme) | 2.1.1 | MIT |
-| [content-disposition](https://github.com/jshttp/content-disposition#readme) | 0.5.4 | MIT |
+| [content-disposition](https://github.com/jshttp/content-disposition#readme) | 3.1.0 | MIT |
 | [cookie](https://github.com/jshttp/cookie#readme) | 1.1.1 | MIT |
 | [cookie](https://github.com/jshttp/cookie#readme) | 2.0.2 | MIT |
-| [cross-spawn](https://github.com/moxystudio/node-cross-spawn) | 7.1.2 | MIT |
 | [csstype](https://github.com/frenic/csstype#readme) | 3.2.4 | MIT |
 | [depd](https://github.com/dougwilson/nodejs-depd#readme) | 2.0.0 | MIT |
 | [dequal](https://github.com/lukeed/dequal#readme) | 2.0.3 | MIT |
@@ -60,29 +59,25 @@ client with its Compose plugin (Apache-2.0), each under the licence it is distri
 | [fast-querystring](https://github.com/anonrig/fast-querystring#readme) | 1.1.2 | MIT |
 | [fast-uri](https://github.com/fastify/fast-uri) | 3.1.9 | BSD-3-Clause |
 | [fast-uri](https://github.com/fastify/fast-uri) | 4.2.4 | BSD-3-Clause |
+| [fastify](https://fastify.dev/) | 5.12.10 | MIT |
 | [fastify](https://fastify.dev/) | 5.12.9 | MIT |
-| [fastify-plugin](https://github.com/fastify/fastify-plugin#readme) | 5.1.0 | MIT |
+| [fastify-plugin](https://github.com/fastify/fastify-plugin#readme) | 6.0.1 | MIT |
 | [fastq](https://github.com/mcollina/fastq#readme) | 1.20.3 | ISC |
 | [find-my-way](https://github.com/delvedor/find-my-way#readme) | 9.10.2 | MIT |
-| [foreground-child](https://github.com/tapjs/foreground-child#readme) | 3.3.1 | ISC |
-| [glob](https://github.com/isaacs/node-glob#readme) | 11.1.0 | BlueOak-1.0.0 |
+| [glob](https://github.com/isaacs/node-glob#readme) | 14.0.9 | BlueOak-1.0.0 |
 | [http-errors](https://github.com/jshttp/http-errors#readme) | 2.0.1 | MIT |
 | [inherits](https://github.com/isaacs/inherits#readme) | 2.0.4 | ISC |
 | [ipaddr.js](https://github.com/whitequark/ipaddr.js#readme) | 2.5.0 | MIT |
-| [isexe](https://github.com/isaacs/isexe#readme) | 2.0.0 | ISC |
-| [jackspeak](https://github.com/isaacs/jackspeak#readme) | 4.2.3 | BlueOak-1.0.0 |
 | [json-schema-ref-resolver](https://github.com/fastify/json-schema-ref-resolver#readme) | 3.0.1 | MIT |
 | [json-schema-traverse](https://github.com/epoberezkin/json-schema-traverse#readme) | 1.0.0 | MIT |
 | [light-my-request](https://github.com/fastify/light-my-request#readme) | 6.8.4 | BSD-3-Clause |
 | [lru-cache](https://github.com/isaacs/node-lru-cache#readme) | 11.6.0 | BlueOak-1.0.0 |
 | [lucide-react](https://lucide.dev) | 0.468.0 | ISC |
 | [mime](https://github.com/broofa/mime#readme) | 3.0.0 | MIT |
-| [minimatch](https://github.com/isaacs/minimatch#readme) | 10.2.6 | BlueOak-1.0.0 |
+| [minimatch](https://github.com/isaacs/minimatch#readme) | 11.0.31 | BlueOak-1.0.0 |
 | [minipass](https://github.com/isaacs/minipass#readme) | 7.1.3 | BlueOak-1.0.0 |
 | [on-exit-leak-free](https://github.com/mcollina/on-exit-or-gc#readme) | 2.1.2 | MIT |
-| [package-json-from-dist](https://github.com/isaacs/package-json-from-dist#readme) | 1.0.1 | BlueOak-1.0.0 |
-| [path-key](https://github.com/sindresorhus/path-key#readme) | 3.1.1 | MIT |
-| [path-scurry](https://github.com/isaacs/path-scurry#readme) | 2.0.2 | BlueOak-1.0.0 |
+| [path-scurry](https://github.com/isaacs/path-scurry#readme) | 3.0.3 | BlueOak-1.0.0 |
 | [pino](https://getpino.io) | 10.4.0 | MIT |
 | [pino-abstract-transport](https://github.com/pinojs/pino-abstract-transport#readme) | 3.0.0 | MIT |
 | [pino-std-serializers](https://github.com/pinojs/pino-std-serializers#readme) | 7.1.0 | MIT |
@@ -96,7 +91,6 @@ client with its Compose plugin (Apache-2.0), each under the licence it is distri
 | [ret](https://github.com/fent/ret.js#readme) | 0.5.1 | MIT |
 | [reusify](https://github.com/mcollina/reusify#readme) | 1.1.0 | MIT |
 | [rfdc](https://github.com/davidmarkclements/rfdc#readme) | 1.4.1 | MIT |
-| [safe-buffer](https://github.com/feross/safe-buffer) | 5.2.1 | MIT |
 | [safe-regex2](https://github.com/fastify/safe-regex2) | 5.1.2 | MIT |
 | [safe-stable-stringify](https://github.com/BridgeAR/safe-stable-stringify#readme) | 2.5.0 | MIT |
 | [scheduler](https://react.dev/) | 0.28.0 | MIT |
@@ -105,9 +99,6 @@ client with its Compose plugin (Apache-2.0), each under the licence it is distri
 | [set-cookie-parser](https://github.com/nfriedly/set-cookie-parser) | 2.7.3 | MIT |
 | [set-cookie-parser](https://github.com/nfriedly/set-cookie-parser) | 4.1.0 | MIT |
 | [setprototypeof](https://github.com/wesleytodd/setprototypeof) | 1.2.0 | ISC |
-| [shebang-command](https://github.com/kevva/shebang-command#readme) | 2.0.0 | MIT |
-| [shebang-regex](https://github.com/sindresorhus/shebang-regex#readme) | 3.0.0 | MIT |
-| [signal-exit](https://github.com/tapjs/signal-exit#readme) | 4.1.0 | ISC |
 | [sonic-boom](https://github.com/pinojs/sonic-boom#readme) | 4.2.1 | MIT |
 | [split2](https://github.com/mcollina/split2#readme) | 4.2.0 | ISC |
 | [statuses](https://github.com/jshttp/statuses#readme) | 2.0.2 | MIT |
@@ -116,9 +107,8 @@ client with its Compose plugin (Apache-2.0), each under the licence it is distri
 | [toidentifier](https://github.com/component/toidentifier#readme) | 1.0.1 | MIT |
 | [tslib](https://www.typescriptlang.org/) | 2.9.1 | 0BSD |
 | [undici](https://undici.nodejs.org) | 7.30.5 | MIT |
-| [which](https://github.com/isaacs/node-which#readme) | 2.0.2 | ISC |
 | [yaml](https://eemeli.org/yaml/) | 2.9.1 | ISC |
-| [zod](https://zod.dev) | 3.25.76 | MIT |
+| [zod](https://zod.dev) | 4.6.7 | MIT |
 | [zustand](https://github.com/pmndrs/zustand) | 5.1.0 | MIT |
 
 ## Licence texts
@@ -642,16 +632,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @fastify/static 8.3.0
+### @fastify/static 11.0.0
 
 Licence: MIT
 
 ```
 MIT License
 
-Copyright (c) 2017-present The Fastify team
-
-The Fastify team members are listed at https://github.com/fastify/fastify#team.
+Copyright (c) 2017-present The Fastify team <https://github.com/fastify/fastify#team>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -772,19 +760,11 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
-### @isaacs/cliui 9.0.0
+### @isaacs/nonrecursive-glob-match 1.1.14
 
 Licence: BlueOak-1.0.0
 
 ```
-Several modules are vendored under `./src`, which are used and
-distributed according to their respective licenses, each provided
-in the same directory as the code.
-
-Everything else is released under the following license.
-
-----
-
 # Blue Oak Model License
 
 Version 1.0.0
@@ -798,7 +778,7 @@ from liability.
 ## Acceptance
 
 In order to receive this license, you must agree to its
-rules. The rules of this license are both obligations
+rules.  The rules of this license are both obligations
 under that agreement and conditions to your license.
 You must not do anything with this software that triggers
 a rule that you cannot or will not follow.
@@ -821,7 +801,7 @@ changes, also gets the text of this license or a link to
 If anyone notifies you in writing that you have not
 complied with [Notices](#notices), you can keep your
 license by taking all practical steps to comply within 30
-days after the notice. If you do not do so, your license
+days after the notice.  If you do not do so, your license
 ends immediately.
 
 ## Patent
@@ -836,10 +816,10 @@ No contributor can revoke this license.
 
 ## No Liability
 
-**_As far as the law allows, this software comes as is,
+***As far as the law allows, this software comes as is,
 without any warranty or condition, and no contributor
 will be liable to anyone for any damages related to this
-software or this license, under any kind of legal claim._**
+software or this license, under any kind of legal claim.***
 ```
 
 ### @lukeed/ms 2.0.2
@@ -1203,7 +1183,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### brace-expansion 5.1.4
+### brace-expansion 5.1.6
 
 Licence: MIT
 
@@ -1249,7 +1229,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### content-disposition 0.5.4
+### content-disposition 3.1.0
 
 Licence: MIT
 
@@ -1336,34 +1316,6 @@ IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
 CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
-### cross-spawn 7.1.2
-
-Licence: MIT
-
-```
-The MIT License (MIT)
-
-Copyright (c) 2018 Made With MOXY Lda <hello@moxy.studio>
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 ```
 
 ### csstype 3.2.4
@@ -1673,6 +1625,34 @@ The complete list of contributors can be found at:
 - https://github.com/garycourt/uri-js/graphs/contributors
 ```
 
+### fastify 5.12.10
+
+Licence: MIT
+
+```
+MIT License
+
+Copyright (c) 2016-present The Fastify team <https://github.com/fastify/fastify#team>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ### fastify 5.12.9
 
 Licence: MIT
@@ -1701,16 +1681,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### fastify-plugin 5.1.0
+### fastify-plugin 6.0.1
 
 Licence: MIT
 
 ```
 MIT License
 
-Copyright (c) 2017-present The Fastify team
-
-The Fastify team members are listed at https://github.com/fastify/fastify#team.
+Copyright (c) 2017-present The Fastify team <https://github.com/fastify/fastify#team>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -1779,29 +1757,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### foreground-child 3.3.1
-
-Licence: ISC
-
-```
-The ISC License
-
-Copyright (c) 2015-2023 Isaac Z. Schlueter and Contributors
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
-IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-```
-
-### glob 11.1.0
+### glob 14.0.9
 
 Licence: BlueOak-1.0.0
 
@@ -1946,90 +1902,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-```
-
-### isexe 2.0.0
-
-Licence: ISC
-
-```
-The ISC License
-
-Copyright (c) Isaac Z. Schlueter and Contributors
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
-IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-```
-
-### jackspeak 4.2.3
-
-Licence: BlueOak-1.0.0
-
-```
-# Blue Oak Model License
-
-Version 1.0.0
-
-## Purpose
-
-This license gives everyone as much permission to work with
-this software as possible, while protecting contributors
-from liability.
-
-## Acceptance
-
-In order to receive this license, you must agree to its
-rules. The rules of this license are both obligations
-under that agreement and conditions to your license.
-You must not do anything with this software that triggers
-a rule that you cannot or will not follow.
-
-## Copyright
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe that contributor's
-copyright in it.
-
-## Notices
-
-You must ensure that everyone who gets a copy of
-any part of this software from you, with or without
-changes, also gets the text of this license or a link to
-<https://blueoakcouncil.org/license/1.0.0>.
-
-## Excuse
-
-If anyone notifies you in writing that you have not
-complied with [Notices](#notices), you can keep your
-license by taking all practical steps to comply within 30
-days after the notice. If you do not do so, your license
-ends immediately.
-
-## Patent
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe any patent claims
-they can license or become able to license.
-
-## Reliability
-
-No contributor can revoke this license.
-
-## No Liability
-
-**_As far as the law allows, this software comes as is,
-without any warranty or condition, and no contributor
-will be liable to anyone for any damages related to this
-software or this license, under any kind of legal claim._**
 ```
 
 ### json-schema-ref-resolver 3.0.1
@@ -2239,7 +2111,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### minimatch 10.2.6
+### minimatch 11.0.31
 
 Licence: BlueOak-1.0.0
 
@@ -2391,93 +2263,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### package-json-from-dist 1.0.1
-
-Licence: BlueOak-1.0.0
-
-```
-All packages under `src/` are licensed according to the terms in
-their respective `LICENSE` or `LICENSE.md` files.
-
-The remainder of this project is licensed under the Blue Oak
-Model License, as follows:
-
------
-
-# Blue Oak Model License
-
-Version 1.0.0
-
-## Purpose
-
-This license gives everyone as much permission to work with
-this software as possible, while protecting contributors
-from liability.
-
-## Acceptance
-
-In order to receive this license, you must agree to its
-rules.  The rules of this license are both obligations
-under that agreement and conditions to your license.
-You must not do anything with this software that triggers
-a rule that you cannot or will not follow.
-
-## Copyright
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe that contributor's
-copyright in it.
-
-## Notices
-
-You must ensure that everyone who gets a copy of
-any part of this software from you, with or without
-changes, also gets the text of this license or a link to
-<https://blueoakcouncil.org/license/1.0.0>.
-
-## Excuse
-
-If anyone notifies you in writing that you have not
-complied with [Notices](#notices), you can keep your
-license by taking all practical steps to comply within 30
-days after the notice.  If you do not do so, your license
-ends immediately.
-
-## Patent
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe any patent claims
-they can license or become able to license.
-
-## Reliability
-
-No contributor can revoke this license.
-
-## No Liability
-
-***As far as the law allows, this software comes as is,
-without any warranty or condition, and no contributor
-will be liable to anyone for any damages related to this
-software or this license, under any kind of legal claim.***
-```
-
-### path-key 3.1.1
-
-Licence: MIT
-
-```
-MIT License
-
-Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com)
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
-### path-scurry 2.0.2
+### path-scurry 3.0.3
 
 Licence: BlueOak-1.0.0
 
@@ -2885,34 +2671,6 @@ CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFT
 IN THE SOFTWARE.
 ```
 
-### safe-buffer 5.2.1
-
-Licence: MIT
-
-```
-The MIT License (MIT)
-
-Copyright (c) Feross Aboukhadijeh
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-```
-
 ### safe-regex2 5.1.2
 
 Licence: MIT
@@ -3117,61 +2875,6 @@ SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
 WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION
 OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
 CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-```
-
-### shebang-command 2.0.0
-
-Licence: MIT
-
-```
-MIT License
-
-Copyright (c) Kevin Mårtensson <kevinmartensson@gmail.com> (github.com/kevva)
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
-### shebang-regex 3.0.0
-
-Licence: MIT
-
-```
-MIT License
-
-Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com)
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
-### signal-exit 4.1.0
-
-Licence: ISC
-
-```
-The ISC License
-
-Copyright (c) 2015-2023 Benjamin Coe, Isaac Z. Schlueter, and Contributors
-
-Permission to use, copy, modify, and/or distribute this software
-for any purpose with or without fee is hereby granted, provided
-that the above copyright notice and this permission notice
-appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES
-OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE
-LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES
-OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
-WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
-ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
 ### sonic-boom 4.2.1
@@ -3382,28 +3085,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### which 2.0.2
-
-Licence: ISC
-
-```
-The ISC License
-
-Copyright (c) Isaac Z. Schlueter and Contributors
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
-IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-```
-
 ### yaml 2.9.1
 
 Licence: ISC
@@ -3424,7 +3105,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-### zod 3.25.76
+### zod 4.6.7
 
 Licence: MIT
 

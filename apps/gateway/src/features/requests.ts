@@ -190,7 +190,7 @@ registerFeature((d) => {
    * Webhook intake. Static "seerr" segment beats the core /api/hooks/:source/:token route in
    * find-my-way, and the guards already exempt /api/hooks/ from the CSRF header (token authenticates).
    */
-  app.post<{ Params: { token: string }; Querystring: { i?: string } }>('/api/hooks/seerr/:token', async (req, reply) => {
+  app.post<{ Params: { token: string }; Querystring: { i?: string } }>('/api/hooks/seerr/:token', { bodyLimit: 1024 * 1024 }, async (req, reply) => {
     if (!tokenOk(req.params.token, store.hookToken())) return reply.code(404).send({ error: 'Not found' });
     const inst = req.query.i ? store.get(req.query.i) : store.list().find((x) => SEERR_TYPES.includes(x.type));
     const ev = seerr.parseSeerrHook(inst && SEERR_TYPES.includes(inst.type) ? inst : undefined, (req.body ?? {}) as seerr.SeerrHookPayload);

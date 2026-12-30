@@ -9,6 +9,25 @@ export interface GuardOptions {
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+/**
+ * The route the router matched, such as `/api/instances/:id`. Every access decision uses this
+ * and never the raw URL: the router decodes `%61pi` to `api` and accepts absolute request
+ * targets, so a check on the raw text can be walked around.
+ */
+export function routeOf(req: FastifyRequest): string {
+  return req.routeOptions?.url ?? '';
+}
+
+/** True for every API route, and for a request that matched no route at all (fail closed). */
+export function isApiRoute(route: string): boolean {
+  return route === '' || route === '/api' || route.startsWith('/api/');
+}
+
+/** Webhooks from Sonarr, Radarr and the others carry their own secret token in the URL. */
+export function isHookRoute(route: string): boolean {
+  return route.startsWith('/api/hooks/');
+}
+
 export function hostnameOf(hostHeader: string | undefined): string {
   if (!hostHeader) return '';
   const h = hostHeader.trim().toLowerCase();
@@ -33,7 +52,8 @@ export function registerGuards(app: FastifyInstance, opts: GuardOptions) {
   app.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => {
     // Liveness probe for deploy scripts on the Docker host (they arrive from the bridge
     // network). It only returns ok + version, so it skips the network and Host checks.
-    if ((req.method === 'GET' || req.method === 'HEAD') && req.url.split('?')[0] === '/api/health') return;
+    const route = routeOf(req);
+    if ((req.method === 'GET' || req.method === 'HEAD') && route === '/api/health') return;
     const peer = req.socket.remoteAddress;
     if (!nets.allows(peer)) {
       req.log.warn({ peer }, 'blocked: address not in allowed networks');
@@ -47,7 +67,7 @@ export function registerGuards(app: FastifyInstance, opts: GuardOptions) {
     }
 
     // Webhooks come from Sonarr/Radarr/… on the LAN; the secret token in the URL authenticates them.
-    if (req.url.startsWith('/api/') && !req.url.startsWith('/api/hooks/') && !SAFE_METHODS.has(req.method)) {
+    if (isApiRoute(route) && !isHookRoute(route) && !SAFE_METHODS.has(req.method)) {
       if (req.headers['x-controlarr'] !== '1') return reply.code(403).send({ error: 'Missing X-ControlARR header' });
       const origin = req.headers.origin;
       if (origin) {

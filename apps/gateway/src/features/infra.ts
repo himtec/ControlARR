@@ -107,7 +107,6 @@ registerAdapter('truenas', {
 // ---------------------------------------------------------------- helpers
 
 /** Types whose raw API leaks secrets through the generic passthrough. */
-export const PASSTHROUGH_BLOCKED: InstanceType[] = ['jackett', 'autobrr', 'portainer', 'pihole', 'adguard', 'truenas'];
 
 const enabledOf = (store: Store, ...types: InstanceType[]) => store.list().filter((i) => i.enabled && types.includes(i.type));
 
@@ -146,15 +145,6 @@ const idParam = z.object({ id: z.string().min(1).max(40) });
 
 registerFeature((deps) => {
   const { app, store, up } = deps;
-
-  // Close the generic passthrough for secret-bearing types (hooks also apply to routes registered earlier).
-  app.addHook('onRequest', async (req, reply) => {
-    const m = /^\/api\/i\/([^/?]+)\//.exec(req.url);
-    if (!m) return;
-    const inst = store.get(decodeURIComponent(m[1]));
-    if (inst && PASSTHROUGH_BLOCKED.includes(inst.type))
-      return reply.code(403).send({ error: `Direct access to ${inst.name} is disabled`, hint: 'ControlARR reads this service through /api/infra so its secrets never reach the browser.' });
-  });
 
   const dns = memo<DnsSummary[]>(3000, () => Promise.all(enabledOf(store, 'pihole', 'adguard').map((i) => dnsRead(up, i))));
   const kuma = memo<KumaSummary[]>(5000, () => Promise.all(enabledOf(store, 'uptimekuma').map((i) => kumaSummary(up, i))));

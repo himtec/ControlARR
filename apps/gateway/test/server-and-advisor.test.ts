@@ -130,7 +130,7 @@ describe('Advisor rules', () => {
     const withGoal = evaluate({ ...base, settings: { ...base.settings, goals: ['monitoring'] } }, {}).find((x) => x.id === 'telegram-off')!.score;
     expect(withGoal).toBeGreaterThan(noGoal);
     expect(evaluate(base, { 'telegram-off': { status: 'dismissed' } }).find((x) => x.id === 'telegram-off')?.status).toBe('dismissed');
-    expect(evaluate(base, { 'telegram-off': { status: 'snoozed', until: Date.now() - 1 } }).find((x) => x.id === 'telegram-off')?.status).toBe('open');
+    expect(evaluate(base, { 'telegram-off': { status: 'snoozed', until: base.now - 1 } }).find((x) => x.id === 'telegram-off')?.status).toBe('open');
   });
 
   it('never lets one broken rule break the Advisor', () => {

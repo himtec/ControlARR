@@ -14,7 +14,7 @@ import { Notifier, sendTelegram } from './notifier';
 import { Monitor } from './monitor';
 import { OverviewService } from './overview';
 import { registerGuards } from './guards';
-import { AuthService, IMAGE_PARAM, registerAuth, type AuthOptions } from './auth';
+import { AuthService, IMAGE_PARAM, rawQuery, registerAuth, type AuthOptions } from './auth';
 import { CONTROL_OFF_REASON, containerControlOn } from './features/containers';
 import { testInstance } from './services/test';
 import { reconnectVpn } from './services/gluetun';
@@ -51,7 +51,7 @@ const notifySchema = z.object({
   telegramEnabled: z.boolean().optional(),
   telegramChatId: z.string().max(100).optional(),
   telegramToken: z.string().max(200).nullable().optional(),
-  rules: z.record(z.enum(NOTIFY_RULES), z.boolean()).optional(),
+  rules: z.partialRecord(z.enum(NOTIFY_RULES), z.boolean()).optional(),
 });
 
 /** Request headers forwarded to services. Everything else (cookies, Origin…) is dropped. */
@@ -140,6 +140,8 @@ export async function buildApp(opts: BuildOptions): Promise<Built> {
     need(req.params.id);
     const input = instanceSchema.parse(req.body) as InstanceInput;
     const updated = store.update(req.params.id, input);
+    // Drop any signed-in session with the service: it belongs to the old address.
+    up.reset(req.params.id);
     monitor.forget(req.params.id);
     overview.invalidate();
     return updated;
@@ -148,6 +150,7 @@ export async function buildApp(opts: BuildOptions): Promise<Built> {
   app.delete<{ Params: { id: string } }>('/api/instances/:id', async (req, reply) => {
     need(req.params.id);
     store.remove(req.params.id);
+    up.reset(req.params.id);
     monitor.forget(req.params.id);
     overview.invalidate();
     return reply.code(204).send();
@@ -176,12 +179,11 @@ export async function buildApp(opts: BuildOptions): Promise<Built> {
     if (!inst.enabled) return reply.code(409).send({ error: `${inst.name} is disabled` });
     // A picture token (Android <img> tags) may only fetch pictures: read-only, and checked again below.
     if (req.imageOnly && req.method !== 'GET') return reply.code(401).send({ error: 'Sign in first', login: true });
-    const denied = passthroughDenied(inst.type, req.params['*'], req.method);
-    if (denied) return reply.code(403).send({ error: `ControlARR does not pass this request on to ${inst.name}`, hint: denied });
     // Forward the query string untouched, minus our own picture token.
-    const rawQs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?') + 1) : '';
-    const kept = rawQs.split('&').filter((kv) => kv && kv.split('=')[0] !== IMAGE_PARAM).join('&');
+    const kept = rawQuery(req.url).split('&').filter((kv) => kv && kv.split('=')[0] !== IMAGE_PARAM).join('&');
     const qs = kept ? `?${kept}` : '';
+    const denied = passthroughDenied(inst.type, req.params['*'], req.method, new URLSearchParams(kept));
+    if (denied) return reply.code(403).send({ error: `ControlARR does not pass this request on to ${inst.name}`, hint: denied });
     const headers: Record<string, string> = {};
     for (const h of FORWARD_REQ_HEADERS) {
       const v = req.headers[h];
@@ -215,6 +217,8 @@ export async function buildApp(opts: BuildOptions): Promise<Built> {
       const v = res.headers.get(h);
       if (v) reply.header(h, v);
     }
+    // A service's own pages must never run as part of ControlARR in the browser.
+    reply.header('Content-Security-Policy', "sandbox; default-src 'none'");
     const isCover = /MediaCover\//i.test(req.params['*']);
     reply.header('Cache-Control', isCover && res.ok ? 'private, max-age=86400' : 'no-store');
     if (res.status >= 300 && res.status < 400) {
@@ -356,7 +360,7 @@ export async function buildApp(opts: BuildOptions): Promise<Built> {
     return { ok: true, ...r };
   });
 
-  app.post<{ Params: { source: string; token: string }; Querystring: { i?: string } }>('/api/hooks/:source/:token', async (req, reply) => {
+  app.post<{ Params: { source: string; token: string }; Querystring: { i?: string } }>('/api/hooks/:source/:token', { bodyLimit: 1024 * 1024 }, async (req, reply) => {
     const expected = store.hookToken();
     const a = Buffer.from(req.params.token);
     const b = Buffer.from(expected);
@@ -403,9 +407,9 @@ export async function buildApp(opts: BuildOptions): Promise<Built> {
     await app.register(fastifyStatic, {
       root: config.webDir,
       wildcard: false,
-      setHeaders(res, file) {
-        if (file.includes(`${path.sep}assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-        else res.setHeader('Cache-Control', 'no-cache');
+      setHeaders(reply, file) {
+        if (file.includes(`${path.sep}assets${path.sep}`)) reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+        else reply.header('Cache-Control', 'no-cache');
       },
     });
     app.get('/*', async (req, reply) => {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Writes THIRD-PARTY-LICENSES.md: every package that ends up inside a release (server bundle,
 // web app, Android app), with its licence and the licence text it ships with.
-// Run after `pnpm install`:  pnpm licenses
+// Run after `pnpm install`:  pnpm run licenses
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
