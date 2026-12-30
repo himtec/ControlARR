@@ -19,7 +19,7 @@ describe('network allowlist', () => {
   it('blocks everything else', () => {
     expect(nets.allows('192.168.2.1')).toBe(false);
     expect(nets.allows('8.8.8.8')).toBe(false);
-    expect(nets.allows('100.128.0.1')).toBe(false);
+    expect(nets.allows('100.128.0.1')).toBe(false); // just past the shared range. private-check: allow
     expect(nets.allows(undefined)).toBe(false);
     expect(nets.allows('not-an-ip')).toBe(false);
   });

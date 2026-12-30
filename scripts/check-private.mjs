@@ -21,6 +21,8 @@ import path from 'node:path';
 
 const AUTHOR_NAME = 'himtec';
 const AUTHOR_EMAIL = 'himtec@users.noreply.github.com';
+/** GitHub's web interface writes the same private address with the account number in front. */
+const AUTHOR_EMAIL_WEB = /^\d+\+himtec@users\.noreply\.github\.com$/;
 const ALLOW = /private-check:\s*allow/;
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -41,10 +43,30 @@ const SECRET_PATTERNS = [
 
 /** Things that point at a real home rather than an example. */
 const PRIVACY_PATTERNS = [
-  // Examples use 192.168.0-2.x, 10.0.0.x and 172.16-18.x; anything else is probably someone's real network.
+  // Examples use 192.168.0.x to 192.168.2.x; another 192.168 network is probably someone's real one.
   ['a private address that is not an example range', /\b192\.168\.(?!(?:[012])\.)\d{1,3}\.\d{1,3}\b/],
   ['an e-mail address that is not a placeholder', /\b[A-Za-z0-9._%+-]+@(?!example\.(?:com|org|net)\b|users\.noreply\.github\.com\b|[a-z0-9.-]*\.invalid\b|pam!|pve!|REALM!)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?:com|net|org|io|dev|au|uk|de|me|co)\b/],
 ];
+
+/**
+ * A public IPv4 address is most likely somebody's real one. Examples and tests use the ranges
+ * set aside for documentation (192.0.2.x, 198.51.100.x, 203.0.113.x) or a well-known DNS server.
+ */
+const IPV4 = /(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.])/g;
+const WELL_KNOWN = new Set(['1.1.1.1', '1.0.0.1', '8.8.8.8', '8.8.4.4', '9.9.9.9']);
+function publicAddressIn(line) {
+  for (const m of line.matchAll(IPV4)) {
+    const [a, b, c, d] = m.slice(1).map(Number);
+    if (a > 255 || b > 255 || c > 255 || d > 255) continue; // not an address
+    if (c === 0 && d === 0) continue; // a version number such as 131.0.0.0
+    const reserved =
+      a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) ||
+      (a === 192 && b === 0 && c === 2) || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113);
+    if (!reserved && !WELL_KNOWN.has(m[0])) return true;
+  }
+  return false;
+}
 
 /** Lines that credit anyone or anything but the author. */
 const ATTRIBUTION_PATTERNS = [
@@ -88,7 +110,10 @@ function checkText(where, text, { attribution = true } = {}) {
     if (ALLOW.test(line)) return;
     const at = `${where}:${i + 1}`;
     for (const [name, re] of SECRET_PATTERNS) if (re.test(line)) report(at, `looks like a secret (${name})`);
-    if (where !== THIRD_PARTY_TEXT) for (const [name, re] of PRIVACY_PATTERNS) if (re.test(line)) report(at, name);
+    if (where !== THIRD_PARTY_TEXT) {
+      for (const [name, re] of PRIVACY_PATTERNS) if (re.test(line)) report(at, name);
+      if (publicAddressIn(line)) report(at, 'a public IP address that is not a documentation address');
+    }
     // The word itself is not printed: this output ends up in CI logs.
     privateWords.forEach((re, n) => re.test(line) && report(at, `matches private word list entry ${n + 1}`));
     if (attribution) for (const [name, re] of ATTRIBUTION_PATTERNS) if (re.test(line)) report(at, name);
@@ -119,7 +144,7 @@ function checkFiles(files, read) {
 }
 
 function checkIdentity(name, email, where) {
-  if (name !== AUTHOR_NAME || email !== AUTHOR_EMAIL) report(where, `author or committer is "${name} <${email}>", expected "${AUTHOR_NAME} <${AUTHOR_EMAIL}>"`);
+  if (name !== AUTHOR_NAME || (email !== AUTHOR_EMAIL && !AUTHOR_EMAIL_WEB.test(email))) report(where, `author or committer is "${name} <${email}>", expected "${AUTHOR_NAME} <${AUTHOR_EMAIL}>"`);
 }
 
 const mode = process.argv[2];

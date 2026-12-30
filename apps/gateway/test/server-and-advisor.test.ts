@@ -156,7 +156,7 @@ describe('discovery', () => {
   it('only scans private ranges of /24 or smaller', () => {
     expect(hostsOf('192.168.1.0/24')).toHaveLength(254);
     expect(hostsOf('192.168.1.48/30')).toEqual(['192.168.1.49', '192.168.1.50']);
-    expect(() => hostsOf('8.8.8.0/24')).toThrow();
+    expect(() => hostsOf('198.51.100.0/24')).toThrow();
     expect(() => hostsOf('192.168.0.0/16')).toThrow();
     expect(isPrivateV4('100.64.1.1')).toBe(false);
   });

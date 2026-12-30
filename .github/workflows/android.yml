@@ -1,15 +1,14 @@
 name: Android APK
 
+# Started by hand only (Actions tab, "Run workflow"): a pushed commit never builds or
+# uploads an app. The signed build needs the four ANDROID_* secrets and the box ticked.
 on:
-  push:
-    paths:
-      - 'apps/web/**'
-      - 'apps/mobile/**'
-      - 'packages/shared/**'
-      - 'pnpm-lock.yaml'
-      - '.github/workflows/android.yml'
-      - 'apps/gateway/src/version.ts'   # APP_VERSION is the APK versionName
   workflow_dispatch:
+    inputs:
+      signed:
+        description: Also build the signed release APK
+        type: boolean
+        default: false
 
 concurrency:
   group: android-${{ github.ref }}
@@ -25,7 +24,7 @@ jobs:
     timeout-minutes: 45
     env:
       # Secrets can't be used in `if:` directly; expose whether release signing is configured.
-      HAS_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+      HAS_SIGNING: ${{ inputs.signed && secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
       # versionCode must only ever increase, so it is the run number; versionName is the app version.
       CONTROLARR_VERSION_CODE: ${{ github.run_number }}
     steps:
@@ -39,7 +38,7 @@ jobs:
           echo "App version $v, build ${{ github.run_number }}"
 
       # pnpm version comes from "packageManager" in the root package.json.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
       - uses: actions/setup-node@v4
         with:
@@ -61,11 +60,11 @@ jobs:
           java-version: 21
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       # Keep the debug signing key stable between runs, so a newer debug APK installs over an older one.
       - name: Cache debug keystore
