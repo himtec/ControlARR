@@ -1,0 +1,345 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+/* ------------------------------------------------------------------
+   Design tokens. Themes: dark (default), amoled, light.
+   Colour vision (data-cvd): redgreen (default), tritan, contrast.
+   Status colours never pair red with green; every state also has an
+   icon, a shape and a text label (see components/status.tsx).
+------------------------------------------------------------------- */
+:root,
+[data-theme='dark'] {
+  --bg: #0b0d12;
+  --surface: #141821;
+  --raised: #1c2130;
+  --overlay: #232a3b;
+  --line: rgb(255 255 255 / 0.08);
+  --line-strong: rgb(255 255 255 / 0.16);
+  --text: #eef1f7;
+  --text-2: #a9b1c3;
+  --text-3: #6d768a;
+  --accent: #8b7cff;
+  --accent-ink: #0b0d12;
+  --scrim: rgb(5 7 10 / 0.72);
+  --shadow: 0 10px 30px -12px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+[data-theme='amoled'] {
+  --bg: #000000;
+  --surface: #0c0e13;
+  --raised: #151924;
+  --overlay: #1b2030;
+  --line: rgb(255 255 255 / 0.09);
+  --scrim: rgb(0 0 0 / 0.8);
+}
+
+[data-theme='light'] {
+  --bg: #f4f5f9;
+  --surface: #ffffff;
+  --raised: #f0f2f7;
+  --overlay: #ffffff;
+  --line: rgb(15 20 35 / 0.09);
+  --line-strong: rgb(15 20 35 / 0.18);
+  --text: #121521;
+  --text-2: #4b5367;
+  --text-3: #7b8397;
+  --accent: #5b4ce0;
+  --accent-ink: #ffffff;
+  --scrim: rgb(20 24 34 / 0.45);
+  --shadow: 0 10px 30px -14px rgb(20 24 40 / 0.35);
+  color-scheme: light;
+}
+
+/* Red-green colour blindness (deuteranopia/protanopia): separate states on the
+   blue ↔ yellow/orange axis plus lightness. OK = blue, warning = light yellow,
+   error = dark orange-vermillion, info = sky. */
+:root,
+[data-cvd='redgreen'] {
+  --ok: #3d9bff;
+  --warn: #ffd23f;
+  --err: #f0660f;
+  --info: #9ec9f5;
+  --muted: #7d8597;
+}
+[data-theme='light'][data-cvd='redgreen'] {
+  --ok: #1769d1;
+  --warn: #a87a00;
+  --err: #c2410c;
+  --info: #3b7fb8;
+  --muted: #6b7280;
+}
+
+/* Blue-yellow colour blindness (tritanopia): cyan vs red/pink. */
+[data-cvd='tritan'] {
+  --ok: #00bcd4;
+  --warn: #ff8fb1;
+  --err: #e0263b;
+  --info: #9fdfe8;
+  --muted: #8a8f99;
+}
+[data-theme='light'][data-cvd='tritan'] {
+  --ok: #00838f;
+  --warn: #c2185b;
+  --err: #b71c1c;
+  --info: #00838f;
+}
+
+/* High contrast: brighter lines and text. */
+[data-cvd='contrast'] {
+  --ok: #6cb6ff;
+  --warn: #ffe066;
+  --err: #ff8f40;
+  --info: #c9e3ff;
+  --muted: #b0b6c3;
+  --line: rgb(255 255 255 / 0.22);
+  --line-strong: rgb(255 255 255 / 0.4);
+  --text-2: #d4d9e3;
+  --text-3: #aab1c0;
+}
+[data-theme='light'][data-cvd='contrast'] {
+  --ok: #0b4ea2;
+  --warn: #7a5800;
+  --err: #9a3412;
+  --line: rgb(0 0 0 / 0.25);
+  --text-2: #262b38;
+  --text-3: #3d4456;
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-overlay: var(--overlay);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--text);
+  --color-fg-2: var(--text-2);
+  --color-fg-3: var(--text-3);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-err: var(--err);
+  --color-info: var(--info);
+  --color-muted: var(--muted);
+  --color-sonarr: #35c5f4;
+  --color-radarr: #ffc230;
+  --color-qbit: #4f8ef7;
+  --color-gluetun: #2cc5b0;
+  --color-lidarr: #1fbf74;
+  --color-prowlarr: #ff8a3d;
+  --color-plex: #e5a00d;
+  --color-jellyfin: #aa5cc3;
+  --color-agent: #8fa3bf;
+  --color-abs: #e8c27a;
+  --color-tdarr: #6fa8ff;
+  --color-immich: #4250af;
+  --color-proxmox: #e57000;
+  --color-cloudflare: #f6821f;
+  --color-sabnzbd: #f5c445;
+  --color-nzbget: #3fa1e3;
+  --color-transmission: #d9534f;
+  --color-deluge: #5c8ad6;
+  --color-overseerr: #6366f1;
+  --color-jellyseerr: #8b5cf6;
+  --color-bazarr: #94a3b8;
+  --color-tautulli: #e5a00d;
+  --color-readarr: #a87f4c;
+  --color-jackett: #8a7d6b;
+  --color-autobrr: #4fb3bf;
+  --color-pihole: #c0392b;
+  --color-adguard: #68bc71;
+  --color-uptimekuma: #5cdd8b;
+  --color-glances: #7da6e8;
+  --color-portainer: #13bef9;
+  --color-truenas: #0095d5;
+  --radius-sheet: 22px;
+  --radius-card: 18px;
+  --radius-poster: 12px;
+  --shadow-card: var(--shadow);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  html {
+    background: var(--bg);
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-bg text-fg font-sans antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+    overscroll-behavior-y: none;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--accent) 40%, transparent);
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  .glass {
+    background: color-mix(in oklab, var(--surface) 78%, transparent);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  }
+  .card {
+    @apply bg-surface rounded-[var(--radius-card)] border border-line;
+  }
+  .press {
+    transition: transform 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+  }
+  .press:active {
+    transform: scale(0.97);
+  }
+  .clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+/* Skeleton shimmer */
+.skeleton {
+  background: linear-gradient(90deg, var(--raised) 0%, var(--overlay) 45%, var(--raised) 90%);
+  background-size: 300% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+/* Progress bar states: solid (active), stripes (paused), hatching (error) */
+.bar-paused {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in oklab, var(--muted) 85%, transparent) 0 6px,
+    color-mix(in oklab, var(--muted) 45%, transparent) 6px 12px
+  );
+}
+.bar-error {
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--err) 0 3px,
+    color-mix(in oklab, var(--err) 35%, transparent) 3px 7px
+  );
+}
+.bar-active {
+  background-image: linear-gradient(90deg, color-mix(in oklab, var(--accent) 70%, white 0%), var(--accent));
+  background-size: 200% 100%;
+  animation: flow 2.2s linear infinite;
+}
+@keyframes flow {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* Sheets & toasts */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 45%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 14px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+.animate-sheet-up {
+  animation: sheet-up 0.32s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.animate-fade-in {
+  animation: fade-in 0.2s ease;
+}
+.animate-pop-in {
+  animation: pop-in 0.25s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.animate-pulse-ring {
+  animation: pulse-ring 2s infinite;
+}
+
+/* Shared-element poster transition (View Transitions API) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.25s;
+}
+::view-transition-group(*) {
+  animation-duration: 0.35s;
+  animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
