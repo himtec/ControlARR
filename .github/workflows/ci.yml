@@ -69,6 +69,10 @@ jobs:
         run: docker build -t controlarr:ci .
       - name: The image starts and answers
         run: |
-          docker run -d --name c -p 8455:8455 -e CONTROLARR_INITIAL_PASSWORD=ci-password-1 controlarr:ci
+          if ! out=$(docker run -d --name c -p 8455:8455 -e CONTROLARR_INITIAL_PASSWORD=ci-password-1 controlarr:ci 2>&1); then
+            echo "::error::docker run failed: $(echo "$out" | tr '\n' ' ')"
+            exit 1
+          fi
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8455/api/health && exit 0; sleep 1; done
+          echo "::error::no answer from the image: $(docker logs c 2>&1 | tail -n 15 | tr '\n' ' ')"
           docker logs c; exit 1
