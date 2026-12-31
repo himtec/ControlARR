@@ -139,6 +139,10 @@ helper's action list, pairing and the local socket.
   `release/controlarr.tar.gz` and writes its checksum.
 - The `Dockerfile` runs the same two build steps and adds the Docker command-line client, which
   the helper needs for `docker compose`.
+- Pushing a tag `v<version>` starts `.github/workflows/release.yml`. It checks that the tag
+  matches `APP_VERSION`, runs the tests, builds the release files, builds the image for
+  `amd64` and `arm64`, pushes it to `ghcr.io/himtec/controlarr` as `<version>` and `latest`,
+  and then publishes the GitHub release with the files attached.
 - `scripts/third-party-licenses.mjs` regenerates `THIRD-PARTY-LICENSES.md` from the installed
   dependencies.
 - `scripts/check-private.mjs` runs as a Git hook (`.githooks`) and in CI. It refuses commits

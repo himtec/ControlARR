@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
 # ControlARR: the web server, the web app and the helper in one image.
 
-FROM node:22-alpine AS build
+# The build stage runs on the machine that builds the image, whatever the image's platform is:
+# its output (the bundled server and the web app) is plain JavaScript and the same everywhere.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /src
 RUN corepack enable
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
@@ -17,6 +19,9 @@ COPY apps/web apps/web
 RUN pnpm --filter @controlarr/web build && pnpm --filter @controlarr/gateway build
 
 FROM node:22-alpine
+LABEL org.opencontainers.image.title="ControlARR" \
+      org.opencontainers.image.source="https://github.com/himtec/ControlARR" \
+      org.opencontainers.image.licenses="PolyForm-Strict-1.0.0"
 ENV NODE_ENV=production \
     CONTROLARR_PORT=8455 \
     CONTROLARR_DATA=/data
