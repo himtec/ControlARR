@@ -64,20 +64,18 @@ client with its Compose plugin (Apache-2.0), each under the licence it is distri
 | [fastify-plugin](https://github.com/fastify/fastify-plugin#readme) | 6.0.1 | MIT |
 | [fastq](https://github.com/mcollina/fastq#readme) | 1.20.3 | ISC |
 | [find-my-way](https://github.com/delvedor/find-my-way#readme) | 9.10.2 | MIT |
-| [glob](https://github.com/isaacs/node-glob#readme) | 14.0.9 | BlueOak-1.0.0 |
+| [glob](https://github.com/isaacs/node-glob#readme) | 15.0.20 | BlueOak-1.0.0 |
 | [http-errors](https://github.com/jshttp/http-errors#readme) | 2.0.1 | MIT |
 | [inherits](https://github.com/isaacs/inherits#readme) | 2.0.4 | ISC |
 | [ipaddr.js](https://github.com/whitequark/ipaddr.js#readme) | 2.5.0 | MIT |
 | [json-schema-ref-resolver](https://github.com/fastify/json-schema-ref-resolver#readme) | 3.0.1 | MIT |
 | [json-schema-traverse](https://github.com/epoberezkin/json-schema-traverse#readme) | 1.0.0 | MIT |
 | [light-my-request](https://github.com/fastify/light-my-request#readme) | 6.8.4 | BSD-3-Clause |
-| [lru-cache](https://github.com/isaacs/node-lru-cache#readme) | 11.6.0 | BlueOak-1.0.0 |
 | [lucide-react](https://lucide.dev) | 0.468.0 | ISC |
 | [mime](https://github.com/broofa/mime#readme) | 3.0.0 | MIT |
 | [minimatch](https://github.com/isaacs/minimatch#readme) | 11.0.31 | BlueOak-1.0.0 |
-| [minipass](https://github.com/isaacs/minipass#readme) | 7.1.3 | BlueOak-1.0.0 |
 | [on-exit-leak-free](https://github.com/mcollina/on-exit-or-gc#readme) | 2.1.2 | MIT |
-| [path-scurry](https://github.com/isaacs/path-scurry#readme) | 3.0.3 | BlueOak-1.0.0 |
+| [path-scurry](https://github.com/isaacs/path-scurry#readme) | 4.1.8 | BlueOak-1.0.0 |
 | [pino](https://getpino.io) | 10.4.0 | MIT |
 | [pino-abstract-transport](https://github.com/pinojs/pino-abstract-transport#readme) | 3.0.0 | MIT |
 | [pino-std-serializers](https://github.com/pinojs/pino-std-serializers#readme) | 7.1.0 | MIT |
@@ -1757,7 +1755,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### glob 14.0.9
+### glob 15.0.20
 
 Licence: BlueOak-1.0.0
 
@@ -1999,68 +1997,6 @@ The complete list of contributors can be found at:
 - https://github.com/fastify/light-my-request/graphs/contributors
 ```
 
-### lru-cache 11.6.0
-
-Licence: BlueOak-1.0.0
-
-```
-# Blue Oak Model License
-
-Version 1.0.0
-
-## Purpose
-
-This license gives everyone as much permission to work with
-this software as possible, while protecting contributors
-from liability.
-
-## Acceptance
-
-In order to receive this license, you must agree to its
-rules.  The rules of this license are both obligations
-under that agreement and conditions to your license.
-You must not do anything with this software that triggers
-a rule that you cannot or will not follow.
-
-## Copyright
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe that contributor's
-copyright in it.
-
-## Notices
-
-You must ensure that everyone who gets a copy of
-any part of this software from you, with or without
-changes, also gets the text of this license or a link to
-<https://blueoakcouncil.org/license/1.0.0>.
-
-## Excuse
-
-If anyone notifies you in writing that you have not
-complied with [Notices](#notices), you can keep your
-license by taking all practical steps to comply within 30
-days after the notice.  If you do not do so, your license
-ends immediately.
-
-## Patent
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe any patent claims
-they can license or become able to license.
-
-## Reliability
-
-No contributor can revoke this license.
-
-## No Liability
-
-***As far as the law allows, this software comes as is,
-without any warranty or condition, and no contributor
-will be liable to anyone for any damages related to this
-software or this license, under any kind of legal claim.***
-```
-
 ### lucide-react 0.468.0
 
 Licence: ISC
@@ -2173,68 +2109,6 @@ will be liable to anyone for any damages related to this
 software or this license, under any kind of legal claim._**
 ```
 
-### minipass 7.1.3
-
-Licence: BlueOak-1.0.0
-
-```
-# Blue Oak Model License
-
-Version 1.0.0
-
-## Purpose
-
-This license gives everyone as much permission to work with
-this software as possible, while protecting contributors
-from liability.
-
-## Acceptance
-
-In order to receive this license, you must agree to its
-rules.  The rules of this license are both obligations
-under that agreement and conditions to your license.
-You must not do anything with this software that triggers
-a rule that you cannot or will not follow.
-
-## Copyright
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe that contributor's
-copyright in it.
-
-## Notices
-
-You must ensure that everyone who gets a copy of
-any part of this software from you, with or without
-changes, also gets the text of this license or a link to
-<https://blueoakcouncil.org/license/1.0.0>.
-
-## Excuse
-
-If anyone notifies you in writing that you have not
-complied with [Notices](#notices), you can keep your
-license by taking all practical steps to comply within 30
-days after the notice.  If you do not do so, your license
-ends immediately.
-
-## Patent
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe any patent claims
-they can license or become able to license.
-
-## Reliability
-
-No contributor can revoke this license.
-
-## No Liability
-
-***As far as the law allows, this software comes as is,
-without any warranty or condition, and no contributor
-will be liable to anyone for any damages related to this
-software or this license, under any kind of legal claim.***
-```
-
 ### on-exit-leak-free 2.1.2
 
 Licence: MIT
@@ -2263,7 +2137,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### path-scurry 3.0.3
+### path-scurry 4.1.8
 
 Licence: BlueOak-1.0.0
 

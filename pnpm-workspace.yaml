@@ -3,3 +3,5 @@ packages:
   - packages/*
 onlyBuiltDependencies:
   - esbuild
+overrides:
+  '@fastify/static>glob': ^15.0.14
